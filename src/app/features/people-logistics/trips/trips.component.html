@@ -31,7 +31,7 @@
     } @else {
       <div class="table-wrap">
         <table>
-          <thead><tr><th>TRIP</th><th>DATE</th><th>VEHICLE</th><th>DRIVER</th><th>ROUTE</th><th>STATUS</th><th>ACTIONS</th></tr></thead>
+          <thead><tr><th>TRIP</th><th>DATE</th><th>VEHICLE</th><th>SUPERVISOR</th><th>ROUTE</th><th>STATUS</th><th>ACTIONS</th></tr></thead>
           <tbody>
             @for (trip of trips; track trip['_demoId']) {
               <tr [class.deleted-trip]="isDeleted(trip)">
@@ -41,7 +41,7 @@
                 </td>
                 <td>{{ trip['tripDate'] || '—' }}</td>
                 <td>{{ trip['vehicleName'] || '—' }}</td>
-                <td>{{ trip['driverName'] || '—' }}</td>
+                <td>{{ trip['supervisorName'] || '—' }}</td>
                 <td>{{ trip['route'] || '—' }}</td>
                 <td><span class="status status-pill" [ngClass]="trip['status'] | statusPill">{{ trip['status'] || '—' }}</span></td>
                 <td class="actions-cell">
