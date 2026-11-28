@@ -283,7 +283,7 @@ export class TripApiService {
     if (role.includes('driver') && userId !== undefined) params['driverId'] = Number(userId);
     if (role.includes('supervisor') && userId !== undefined) params['supervisorId'] = Number(userId);
 
-    const [paged, vehicles, drivers] = await Promise.all([
+    const [paged, vehicles, drivers, supervisors] = await Promise.all([
       firstValueFrom(this.http.get<{
         items: ApiTrip[];
         page: number;
@@ -292,14 +292,16 @@ export class TripApiService {
         totalPages: number;
       }>(`${this.baseUrl}/trips/paged`, { params })),
       firstValueFrom(this.http.get<ApiEntity[]>(`${this.baseUrl}/vehicles`)),
-      firstValueFrom(this.http.get<Employee[]>(`${this.baseUrl}/drivers`))
+      firstValueFrom(this.http.get<Employee[]>(`${this.baseUrl}/drivers`)),
+      firstValueFrom(this.http.get<Employee[]>(`${this.baseUrl}/supervisors`))
     ]);
     const vehicleById = new Map(vehicles.map((vehicle) => [String(vehicle.id), vehicle]));
     const driverById = new Map(drivers.map((driver) => [String(driver.id), driver]));
+    const supervisorById = new Map(supervisors.map((supervisor) => [String(supervisor.id), supervisor]));
     return {
       items: (paged.items ?? [])
         .filter((trip) => !trip['isDeleted'])
-        .map((trip) => this.tripRecord(trip, vehicleById, driverById)),
+        .map((trip) => this.tripRecord(trip, vehicleById, driverById, supervisorById)),
       page: paged.page,
       size: paged.size,
       totalElements: paged.totalElements,
@@ -1037,7 +1039,12 @@ export class TripApiService {
     };
   }
 
-  private tripRecord(trip: ApiTrip, vehicles: Map<string, ApiEntity>, drivers: Map<string, ApiEntity>): TripRecord {
+  private tripRecord(
+    trip: ApiTrip,
+    vehicles: Map<string, ApiEntity>,
+    drivers: Map<string, ApiEntity>,
+    supervisors: Map<string, Employee> = new Map()
+  ): TripRecord {
     const id = trip.tripId ?? trip.id;
     if (!Number.isSafeInteger(id) || !id || typeof trip.date !== 'string' || typeof trip.route !== 'string') {
       throw new Error('The trips API returned an invalid trip record.');
@@ -1047,6 +1054,8 @@ export class TripApiService {
     const labourId = trip.labour?.id ?? trip['labourId'];
     const vehicle = trip.vehicle ?? vehicles.get(String(vehicleId));
     const driver = trip.driver ?? drivers.get(String(driverId));
+    const supervisorId = trip.supervisor?.id ?? trip['supervisorId'];
+    const supervisor = trip.supervisor ?? supervisors.get(String(supervisorId));
     return {
       _demoId: String(id),
       tripNumber: `TR-${String(id).padStart(4, '0')}`,
@@ -1058,8 +1067,8 @@ export class TripApiService {
       driverName: String(driver?.['name'] ?? ''),
       labourId: String(labourId ?? ''),
       labourName: String(trip.labour?.name ?? trip['labourName'] ?? ''),
-      supervisorId: String(trip.supervisor?.['id'] ?? trip['supervisorId'] ?? ''),
-      supervisorName: String(trip.supervisor?.['name'] ?? ''),
+      supervisorId: String(supervisorId ?? ''),
+      supervisorName: String(supervisor?.name ?? ''),
       route: trip.route,
       status: String(trip.status ?? 'Assigned'),
       createdBy: String(trip['createdBy'] ?? ''),
