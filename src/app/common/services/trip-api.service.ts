@@ -223,8 +223,16 @@ export class TripApiService {
     return parties.map((party) => this.partyDirectoryRecord(party));
   }
 
-  getPartyOrderTotal(partyId: string, partyType: 'B' | 'S'): Promise<number> {
-    return firstValueFrom(this.http.get<number | string>(`${this.baseUrl}/orders/total`, { params: { partyId, partyType } }))
+  getPartyOrderTotal(
+    partyId: string,
+    partyType: 'B' | 'S' | 'SUPPLIER_PICKUP' | 'VENDOR_DELIVERY',
+    tripId?: string | number
+  ): Promise<number> {
+    const params: Record<string, string> = { partyId, partyType };
+    if (tripId !== undefined && tripId !== null && String(tripId).trim() !== '') {
+      params['tripId'] = String(tripId);
+    }
+    return firstValueFrom(this.http.get<number | string>(`${this.baseUrl}/orders/total`, { params }))
       .then((value) => {
         const total = Number(value);
         return Number.isFinite(total) ? total : 0;
