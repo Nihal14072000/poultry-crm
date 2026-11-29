@@ -605,10 +605,10 @@ export class TripDeliveriesComponent implements OnInit {
   }
   completedSupplierPickups(): number { return this.supplierReceiptForms.filter((form) => !!this.supplierReceipt(form.vendorId)).length; }
   completedDestinations(): number { return this.destinations.filter((destination) => this.destinationStatus(destination) === 'Delivered').length; }
-  totalProgressItems(): number { return this.supplierReceiptForms.length + this.destinations.length; }
-  completedProgressItems(): number { return this.completedSupplierPickups() + this.completedDestinations(); }
+  totalProgressItems(): number { return this.destinations.length; }
+  completedProgressItems(): number { return this.completedDestinations(); }
   progress(): number {
-    if (String(this.trip?.['status'] ?? '') === 'Completed' || (this.allSupplierReceiptsSaved() && this.totalLoaded() > 0 && this.totalLoaded() === this.totalDelivered())) {
+    if (this.totalLoaded() > 0 && this.totalLoaded() === this.totalDelivered()) {
       return 100;
     }
     return this.totalProgressItems() ? Math.round(this.completedProgressItems() * 100 / this.totalProgressItems()) : 0;
@@ -684,19 +684,12 @@ export class TripDeliveriesComponent implements OnInit {
       deliverySaved = true;
       if (!editing && !this.pendingVendorDeliveryIds.includes(deliveryId)) this.pendingVendorDeliveryIds.push(deliveryId);
       this.persistPendingVendorDeliveries(tripId);
-      const autoCompleted = !editing && await this.service.completeTripIfQuantitiesMatch(tripId, this.pendingPickupIds(), this.pendingDeliveryIds());
-      if (autoCompleted) {
-        this.clearPendingSupplierPickups(tripId);
-        this.clearPendingVendorDeliveries(tripId);
-      }
       this.cancelEntry();
       await this.load();
       this.toast.success(
-        autoCompleted
-          ? 'Delivery saved. Actual pickup and vendor destination quantities match — trip marked Completed.'
-          : editing
-            ? 'Actual delivery updated successfully.'
-            : 'Delivery saved successfully. Record mortality if applicable, review reconciliation, and complete the trip below.'
+        editing
+          ? 'Actual delivery updated successfully.'
+          : 'Delivery saved successfully. Record mortality if applicable, review reconciliation, and complete the trip below.'
       );
     } catch (e) {
       if (deliverySaved && this.trip) {
