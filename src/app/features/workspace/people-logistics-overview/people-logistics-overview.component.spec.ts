@@ -11,7 +11,16 @@ describe('PeopleLogisticsOverviewComponent', () => {
         { id: 2, name: 'Nisha', status: 'INACTIVE' },
         { id: 3, name: 'Hidden', status: 'ACTIVE' }
       ],
-      trips: [
+      trips: [],
+      sellingPartiesWithDues: [
+        { id: 31, name: 'Selling party', contact: '', location: '', due: 1250 }
+      ],
+      buyingPartiesToClear: [
+        { id: 41, name: 'Buying party', contact: '', location: '', due: '750' }
+      ]
+    });
+    const getRecentTrips = jasmine.createSpy('getRecentTrips').and.resolveTo({
+      content: [
         {
           id: 1, date: '2026-11-29', vehicleId: 11, vehicleName: 'MH-01-AB-1234',
           driverId: 21, driverName: 'Ravi', route: 'Farm A - Market B', status: 'In progress'
@@ -21,12 +30,7 @@ describe('PeopleLogisticsOverviewComponent', () => {
           driverId: 22, driverName: 'Nisha', route: 'Farm C - Market D', status: 'Completed'
         }
       ],
-      sellingPartiesWithDues: [
-        { id: 31, name: 'Selling party', contact: '', location: '', due: 1250 }
-      ],
-      buyingPartiesToClear: [
-        { id: 41, name: 'Buying party', contact: '', location: '', due: '750' }
-      ]
+      number: 0, size: 10, totalElements: 2, totalPages: 1, activeTrips: 1
     });
 
     TestBed.configureTestingModule({
@@ -34,7 +38,7 @@ describe('PeopleLogisticsOverviewComponent', () => {
       providers: [
         {
           provide: PeopleLogisticsOverviewApiService,
-          useValue: { getOverview }
+          useValue: { getOverview, getRecentTrips }
         },
         {
           provide: RolePermissionService,
@@ -50,7 +54,7 @@ describe('PeopleLogisticsOverviewComponent', () => {
     fixture.detectChanges();
     await fixture.whenStable();
 
-    expect(getOverview).toHaveBeenCalledTimes(1);
+    expect(getOverview).toHaveBeenCalledTimes(1);\n    expect(getRecentTrips).toHaveBeenCalledWith(0, 10);
     expect(getOverview).toHaveBeenCalledWith({
       employees: true,
       trips: true,
@@ -60,7 +64,7 @@ describe('PeopleLogisticsOverviewComponent', () => {
     expect(fixture.componentInstance.employees.length).toBe(2);
     expect(fixture.componentInstance.activeEmployees).toBe(1);
     expect(fixture.componentInstance.trips.length).toBe(2);
-    expect(fixture.componentInstance.activeTrips).toBe(1);
+    expect(fixture.componentInstance.activeTrips).toBe(1);\n    expect(fixture.componentInstance.tripsTotalElements).toBe(2);
     expect(fixture.componentInstance.totalSellingPartyDues).toBe(1250);
     expect(fixture.componentInstance.totalBuyingPartyClearance).toBe(750);
   });
