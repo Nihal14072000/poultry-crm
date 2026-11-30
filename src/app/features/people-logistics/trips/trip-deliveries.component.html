@@ -119,7 +119,7 @@
                   <td>{{ remaining(destination) }}</td>
                   <td><span class="status status-pill" [ngClass]="destinationStatus(destination) | statusPill">{{ destinationStatus(destination) }}</span></td>
                   <td (click)="$event.stopPropagation()">
-                    @if (canEnterDelivery) { <button class="link-button" type="button" (click)="open(destination)">{{ entries(id(destination)).length ? 'Enter another' : 'Enter delivery' }}</button> }
+                    @if (canEnterDelivery && !entries(id(destination)).length) { <button class="link-button" type="button" (click)="open(destination)">Enter delivery</button> }
                     @for (delivery of entries(id(destination)); track id(delivery)) {
                       @if (canEditActualDelivery) { <button class="link-button icon-action" type="button" aria-label="Edit actual delivery" title="Edit actual delivery" (click)="editActualDelivery(delivery)" [disabled]="saving"><img src="assets/icons/actions/edit.svg" width="16" height="16" alt="" aria-hidden="true"></button> }
                     }
