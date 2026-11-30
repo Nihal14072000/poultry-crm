@@ -1,43 +1,46 @@
-import { of } from 'rxjs';
 import { TestBed } from '@angular/core/testing';
-import { DriverDirectoryService } from '../../../common/services/driver-directory.service';
+import { PeopleLogisticsOverviewApiService } from '../../../common/services/people-logistics-overview-api.service';
 import { RolePermissionService } from '../../../common/services/role-permission.service';
-import { TripApiService } from '../../../common/services/trip-api.service';
-import { VehicleDirectoryService } from '../../../common/services/vehicle-directory.service';
 import { PeopleLogisticsOverviewComponent } from './people-logistics-overview.component';
 
 describe('PeopleLogisticsOverviewComponent', () => {
-  it('loads permitted backend records and summarizes active people, vehicles, and trips', async () => {
+  it('loads the overview through one API call and preserves record-scope filtering', async () => {
+    const getOverview = jasmine.createSpy('getOverview').and.resolveTo({
+      employees: [
+        { id: 1, name: 'Ravi', status: 'ACTIVE' },
+        { id: 2, name: 'Nisha', status: 'INACTIVE' },
+        { id: 3, name: 'Hidden', status: 'ACTIVE' }
+      ],
+      trips: [
+        {
+          id: 1, date: '2026-11-29', vehicleId: 11, vehicleName: 'MH-01-AB-1234',
+          driverId: 21, driverName: 'Ravi', route: 'Farm A - Market B', status: 'In progress'
+        },
+        {
+          id: 2, date: '2026-11-28', vehicleId: 12, vehicleName: 'MH-02-CD-5678',
+          driverId: 22, driverName: 'Nisha', route: 'Farm C - Market D', status: 'Completed'
+        }
+      ],
+      sellingPartiesWithDues: [
+        { id: 31, name: 'Selling party', contact: '', location: '', due: 1250 }
+      ],
+      buyingPartiesToClear: [
+        { id: 41, name: 'Buying party', contact: '', location: '', due: '750' }
+      ]
+    });
+
     TestBed.configureTestingModule({
       imports: [PeopleLogisticsOverviewComponent],
       providers: [
         {
-          provide: DriverDirectoryService,
-          useValue: { getDirectory: () => of({ records: [
-            { _demoId: 'employee-1', name: 'Ravi', status: 'Active' },
-            { _demoId: 'employee-2', name: 'Nisha', status: 'Inactive' },
-            { _demoId: 'employee-3', name: 'Hidden', status: 'Hidden' }
-          ] }) }
-        },
-        {
-          provide: VehicleDirectoryService,
-          useValue: { getDirectory: () => of({ records: [
-            { _demoId: 'vehicle-1', status: 'Active' },
-            { _demoId: 'vehicle-2', status: 'Inactive' }
-          ] }) }
-        },
-        {
-          provide: TripApiService,
-          useValue: { getTrips: async () => [
-            { _demoId: 'trip-1', status: 'In progress' },
-            { _demoId: 'trip-2', status: 'Completed' }
-          ] }
+          provide: PeopleLogisticsOverviewApiService,
+          useValue: { getOverview }
         },
         {
           provide: RolePermissionService,
           useValue: {
             canAccessRoute: () => true,
-            canAccessRecord: (_resource: string, record: Record<string, string | number>) => record['status'] !== 'Hidden'
+            canAccessRecord: (_resource: string, record: Record<string, string | number>) => record['name'] !== 'Hidden'
           }
         }
       ]
@@ -47,9 +50,18 @@ describe('PeopleLogisticsOverviewComponent', () => {
     fixture.detectChanges();
     await fixture.whenStable();
 
+    expect(getOverview).toHaveBeenCalledTimes(1);
+    expect(getOverview).toHaveBeenCalledWith({
+      employees: true,
+      trips: true,
+      sellingParties: true,
+      buyingParties: true
+    });
     expect(fixture.componentInstance.employees.length).toBe(2);
     expect(fixture.componentInstance.activeEmployees).toBe(1);
-    expect(fixture.componentInstance.activeVehicles).toBe(1);
+    expect(fixture.componentInstance.trips.length).toBe(2);
     expect(fixture.componentInstance.activeTrips).toBe(1);
+    expect(fixture.componentInstance.totalSellingPartyDues).toBe(1250);
+    expect(fixture.componentInstance.totalBuyingPartyClearance).toBe(750);
   });
 });
