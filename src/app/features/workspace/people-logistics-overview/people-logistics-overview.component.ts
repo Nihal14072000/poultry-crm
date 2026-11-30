@@ -2,12 +2,9 @@ import { CommonModule, CurrencyPipe } from '@angular/common';
 import { LoadingSkeletonComponent } from '../../../common/components/loading-skeleton/loading-skeleton.component';
 import { Component, OnInit } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { firstValueFrom } from 'rxjs';
 import { TripRecord } from '../../../common/models/trip.model';
-import { DriverDirectoryService } from '../../../common/services/driver-directory.service';
-import { FinanceApiService } from '../../../common/services/finance-api.service';
+import { PeopleLogisticsOverviewApiService } from '../../../common/services/people-logistics-overview-api.service';
 import { RolePermissionService } from '../../../common/services/role-permission.service';
-import { PartyDirectoryRecord, TripApiService } from '../../../common/services/trip-api.service';
 import { StatusPillPipe } from '../../../common/pipes/status-pill.pipe';
 
 type OverviewRecord = Record<string, string | number>;
@@ -42,9 +39,7 @@ export class PeopleLogisticsOverviewComponent implements OnInit {
   buyingPageSize = 5;
 
   constructor(
-    private readonly drivers: DriverDirectoryService,
-    private readonly tripApi: TripApiService,
-    private readonly financeApi: FinanceApiService,
+    private readonly overviewApi: PeopleLogisticsOverviewApiService,
     readonly rolePermissions: RolePermissionService
   ) {}
 
@@ -112,55 +107,44 @@ export class PeopleLogisticsOverviewComponent implements OnInit {
   }
 
   async ngOnInit(): Promise<void> {
-    const requests: [
-      Promise<{ records: OverviewRecord[] }>,
-      Promise<TripRecord[]>,
-      Promise<PartyDirectoryRecord[]>,
-      Promise<PartyDirectoryRecord[]>
-    ] = [
-      this.canSeeEmployees ? firstValueFrom(this.drivers.getDirectory()) : Promise.resolve({ records: [] }),
-      this.canSeeTrips ? this.tripApi.getTrips() : Promise.resolve([]),
-      this.canSeeSellingParties ? this.tripApi.getSellingParties() : Promise.resolve([]),
-      this.canSeeBuyingParties ? this.tripApi.getBuyingParties() : Promise.resolve([])
-    ];
-
     try {
-      const [employees, trips, sellingParties, buyingParties] = await Promise.all(requests);
-      this.employees = employees.records.filter((record) => this.rolePermissions.canAccessRecord('employees', record));
-      this.trips = trips.filter((record) => this.rolePermissions.canAccessRecord('trips', record));
+      const response = await this.overviewApi.getOverview({
+        employees: this.canSeeEmployees,
+        trips: this.canSeeTrips,
+        sellingParties: this.canSeeSellingParties,
+        buyingParties: this.canSeeBuyingParties
+      });
 
-      const [sellingDues, buyingDues] = await Promise.all([
-        this.loadPartyDues(sellingParties, 'S'),
-        this.loadPartyDues(buyingParties, 'B')
-      ]);
-      this.sellingPartiesWithDues = sellingDues;
-      this.buyingPartiesToClear = buyingDues;
+      this.employees = (response.employees ?? [])
+        .map((employee) => ({
+          id: employee.id,
+          name: employee.name,
+          status: employee.status
+        }))
+        .filter((record) => this.rolePermissions.canAccessRecord('employees', record));
+
+      this.trips = (response.trips ?? [])
+        .map((trip) => ({
+          _demoId: String(trip.id),
+          tripNumber: `TR-${String(trip.id).padStart(4, '0')}`,
+          tripDate: trip.date ?? '',
+          vehicleId: String(trip.vehicleId ?? ''),
+          vehicleName: trip.vehicleName ?? '',
+          driverId: String(trip.driverId ?? ''),
+          driverName: trip.driverName ?? '',
+          route: trip.route ?? '',
+          status: trip.status ?? 'Assigned'
+        }))
+        .filter((record) => this.rolePermissions.canAccessRecord('trips', record));
+
+      this.sellingPartiesWithDues = (response.sellingPartiesWithDues ?? [])
+        .map((party) => ({ ...party, due: Number(party.due) || 0 }));
+      this.buyingPartiesToClear = (response.buyingPartiesToClear ?? [])
+        .map((party) => ({ ...party, due: Number(party.due) || 0 }));
     } catch {
       this.errorMessage = 'People and logistics data could not be loaded. Please refresh to try again.';
     } finally {
       this.loading = false;
     }
-  }
-
-  private async loadPartyDues(parties: PartyDirectoryRecord[], partyTypeCode: 'B' | 'S'): Promise<PartyDueSummary[]> {
-    const activeParties = parties.filter((party) => !party.isDeleted);
-    const summaries = await Promise.all(activeParties.map(async (party) => {
-      const partyId = String(party.id);
-      const [orderTotal, paymentTotal] = await Promise.all([
-        this.tripApi.getPartyOrderTotal(partyId, partyTypeCode),
-        this.financeApi.sumCompletedPaymentsByParty(partyId, partyTypeCode)
-      ]);
-      const due = (party.outstanding ?? 0) + orderTotal - paymentTotal;
-      return {
-        id: party.id,
-        name: party.name,
-        contact: party.contact,
-        location: party.location,
-        due
-      };
-    }));
-    return summaries
-      .filter((party) => party.due > 0)
-      .sort((left, right) => right.due - left.due);
   }
 }
