@@ -73,22 +73,6 @@
                 </tbody>
               </table>
             </div>
-            <div class="pagination-bar" aria-label="Recent trips pagination">
-              <span class="pagination-summary">Showing {{ tripsRangeStart }}–{{ tripsRangeEnd }} of {{ tripsTotalElements }} trips</span>
-              <div class="pagination-controls">
-                <label class="page-size-label">
-                  Rows
-                  <select [value]="tripsPageSize" (change)="changeTripsPageSize($any($event.target).value)">
-                    <option value="5">5</option>
-                    <option value="10">10</option>
-                    <option value="25">25</option>
-                  </select>
-                </label>
-                <button class="page-btn" type="button" (click)="setTripsPage(tripsPage - 1)" [disabled]="tripsPage <= 0">Previous</button>
-                <span class="page-indicator">Page {{ tripsTotalPages ? tripsPage + 1 : 0 }} of {{ tripsTotalPages }}</span>
-                <button class="page-btn" type="button" (click)="setTripsPage(tripsPage + 1)" [disabled]="tripsPage + 1 >= tripsTotalPages">Next</button>
-              </div>
-            </div>
           } @else { <p class="empty">No trips found.</p> }
         </article>
       }
