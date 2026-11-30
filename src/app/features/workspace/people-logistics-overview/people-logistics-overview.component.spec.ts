@@ -54,17 +54,19 @@ describe('PeopleLogisticsOverviewComponent', () => {
     fixture.detectChanges();
     await fixture.whenStable();
 
-    expect(getOverview).toHaveBeenCalledTimes(1);\n    expect(getRecentTrips).toHaveBeenCalledWith(0, 10);
+    expect(getOverview).toHaveBeenCalledTimes(1);
+    expect(getRecentTrips).toHaveBeenCalledWith(0, 10);
     expect(getOverview).toHaveBeenCalledWith({
       employees: true,
-      trips: true,
+      trips: false,
       sellingParties: true,
       buyingParties: true
     });
     expect(fixture.componentInstance.employees.length).toBe(2);
     expect(fixture.componentInstance.activeEmployees).toBe(1);
     expect(fixture.componentInstance.trips.length).toBe(2);
-    expect(fixture.componentInstance.activeTrips).toBe(1);\n    expect(fixture.componentInstance.tripsTotalElements).toBe(2);
+    expect(fixture.componentInstance.activeTrips).toBe(1);
+    expect(fixture.componentInstance.tripsTotalElements).toBe(2);
     expect(fixture.componentInstance.totalSellingPartyDues).toBe(1250);
     expect(fixture.componentInstance.totalBuyingPartyClearance).toBe(750);
   });
