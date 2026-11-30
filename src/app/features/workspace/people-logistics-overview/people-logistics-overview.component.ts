@@ -34,7 +34,7 @@ export class PeopleLogisticsOverviewComponent implements OnInit {
   tripsLoading = true;
   tripsErrorMessage = '';
   tripsPage = 0;
-  tripsPageSize = 10;
+  readonly tripsPageSize = 5;
   tripsTotalElements = 0;
   tripsTotalPages = 0;
   activeTripsCount = 0;
@@ -84,21 +84,6 @@ export class PeopleLogisticsOverviewComponent implements OnInit {
   get pagedTrips(): TripRecord[] {
     return this.trips;
   }
-  get tripsRangeStart(): number { return this.tripsTotalElements ? this.tripsPage * this.tripsPageSize + 1 : 0; }
-  get tripsRangeEnd(): number { return Math.min((this.tripsPage + 1) * this.tripsPageSize, this.tripsTotalElements); }
-  setTripsPage(page: number): void {
-    const nextPage = Math.max(0, Math.min(page, Math.max(0, this.tripsTotalPages - 1)));
-    if (nextPage !== this.tripsPage) {
-      this.tripsPage = nextPage;
-      void this.loadRecentTrips();
-    }
-  }
-  changeTripsPageSize(size: number): void {
-    this.tripsPageSize = Number(size) || 10;
-    this.tripsPage = 0;
-    void this.loadRecentTrips();
-  }
-
   async loadRecentTrips(): Promise<void> {
     const requestId = ++this.tripsRequestId;
     this.tripsLoading = true;
