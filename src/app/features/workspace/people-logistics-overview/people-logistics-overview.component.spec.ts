@@ -30,7 +30,7 @@ describe('PeopleLogisticsOverviewComponent', () => {
           driverId: 22, driverName: 'Nisha', route: 'Farm C - Market D', status: 'Completed'
         }
       ],
-      number: 0, size: 10, totalElements: 2, totalPages: 1, activeTrips: 1
+      number: 0, size: 5, totalElements: 2, totalPages: 1, activeTrips: 1
     });
 
     TestBed.configureTestingModule({
@@ -55,7 +55,7 @@ describe('PeopleLogisticsOverviewComponent', () => {
     await fixture.whenStable();
 
     expect(getOverview).toHaveBeenCalledTimes(1);
-    expect(getRecentTrips).toHaveBeenCalledWith(0, 10);
+    expect(getRecentTrips).toHaveBeenCalledWith(0, 5);
     expect(getOverview).toHaveBeenCalledWith({
       employees: true,
       trips: false,
