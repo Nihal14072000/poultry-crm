@@ -35,6 +35,15 @@ export interface PeopleLogisticsOverviewResponse {
   }>;
 }
 
+export interface RecentTripsPageResponse {
+  content: PeopleLogisticsOverviewResponse['trips'];
+  number: number;
+  size: number;
+  totalElements: number;
+  totalPages: number;
+  activeTrips: number;
+}
+
 export interface PeopleLogisticsOverviewSections {
   employees: boolean;
   trips: boolean;
@@ -47,6 +56,11 @@ export class PeopleLogisticsOverviewApiService {
   private readonly endpoint = `${environment.apiUrl}/dashboard/people-logistics-overview`;
 
   constructor(private readonly http: HttpClient) {}
+
+  getRecentTrips(page: number, size: number): Promise<RecentTripsPageResponse> {
+    const params = { page: String(page), size: String(size) };
+    return firstValueFrom(this.http.get<RecentTripsPageResponse>(this.endpoint + '/recent-trips', { params }));
+  }
 
   getOverview(sections: PeopleLogisticsOverviewSections): Promise<PeopleLogisticsOverviewResponse> {
     const params = {
