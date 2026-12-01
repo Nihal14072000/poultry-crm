@@ -12,12 +12,14 @@ import { RouterLink } from '@angular/router';
 export class InfoPageComponent {
   readonly currentYear = new Date().getFullYear();
   readonly modules = [
-    { number: '01', icon: '↗', title: 'Trips & logistics', description: 'Coordinate trips, deliveries, vehicles and day-to-day movement from one workspace.', tone: 'sage' },
-    { number: '02', icon: '◎', title: 'Business partners', description: 'Keep buying parties, selling parties, suppliers and business details organised.', tone: 'blue' },
-    { number: '03', icon: '▤', title: 'Orders & operations', description: 'Connect orders with trips, pickups and deliveries for clearer execution.', tone: 'amber' },
-    { number: '04', icon: '₹', title: 'Finance & payments', description: 'Track expenses, payments, receivables and payables alongside operations.', tone: 'lavender' },
-    { number: '05', icon: '▥', title: 'Reports & insights', description: 'Review operational activity and business performance with reports.', tone: 'blue' },
-    { number: '06', icon: '♙', title: 'Team & permissions', description: 'Manage employees and control access with role-based permissions.', tone: 'sage' }
+    { number: '01', icon: '⌂', title: 'Farm operations', description: 'Organise farms, sheds, flock batches and daily poultry operations.', tone: 'sage' },
+    { number: '02', icon: '◎', title: 'Flock & feed management', description: 'Track broiler, layer and breeder activity alongside feed, health and vaccination records.', tone: 'blue' },
+    { number: '03', icon: '▥', title: 'Inventory & supplies', description: 'Keep products, warehouses, stock levels and transfers visible across your business.', tone: 'amber' },
+    { number: '04', icon: '◎', title: 'Business partners', description: 'Keep buying parties, selling parties, suppliers and business details organised.', tone: 'blue' },
+    { number: '05', icon: '▤', title: 'Orders & operations', description: 'Connect orders with trips, pickups and deliveries for clearer execution.', tone: 'amber' },
+    { number: '06', icon: '₹', title: 'Finance & payments', description: 'Track expenses, payments, receivables and payables alongside operations.', tone: 'lavender' },
+    { number: '07', icon: '▥', title: 'Reports & insights', description: 'Review operational activity and business performance with reports.', tone: 'blue' },
+    { number: '08', icon: '♙', title: 'Team & permissions', description: 'Manage employees and control access with role-based permissions.', tone: 'sage' }
   ];
 
   readonly benefits = [
