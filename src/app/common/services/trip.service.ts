@@ -300,6 +300,36 @@ export class TripService {
     return this.weightReconciliationDifference(data) > TRIP_WEIGHT_RECONCILIATION_TOLERANCE_KG;
   }
 
+  private hasPlannedDeliveryExcess(data: TripDeliveryData): boolean {
+    return data.destinations.some((destination) => {
+      const destinationId = String(destination['vendorDestinationId'] ?? '');
+      const deliveries = data.deliveries.filter((delivery) =>
+        String(delivery['vendorDestinationId'] ?? '') === destinationId
+      );
+      const hasPlannedBirdQuantity = destination['orderedBroiler'] != null || destination['orderedCulls'] != null;
+      const plannedBirdQuantity = Number(destination['orderedBroiler'] ?? 0) + Number(destination['orderedCulls'] ?? 0);
+      const deliveredBirdQuantity = deliveries.reduce((sum, delivery) =>
+        sum + Number(delivery['broiler'] ?? 0) + Number(delivery['culls'] ?? 0), 0
+      );
+      const hasPlannedFeedQuantity = destination['orderedFeed'] != null;
+      const plannedFeedQuantity = Number(destination['orderedFeed'] ?? 0);
+      const deliveredFeedQuantity = deliveries.reduce((sum, delivery) =>
+        sum + Number(delivery['feed'] ?? 0), 0
+      );
+      const hasPlannedWeight = destination['orderedBroilerWeight'] != null ||
+        destination['orderedCullsWeight'] != null || destination['orderedFeedWeight'] != null;
+      const plannedWeight = Number(destination['orderedBroilerWeight'] ?? 0) +
+        Number(destination['orderedCullsWeight'] ?? 0) + Number(destination['orderedFeedWeight'] ?? 0);
+      const deliveredWeight = deliveries.reduce((sum, delivery) =>
+        sum + Number(delivery['broilerWeight'] ?? 0) +
+          Number(delivery['cullsWeight'] ?? 0) + Number(delivery['feedWeight'] ?? 0), 0
+      );
+      return (hasPlannedBirdQuantity && deliveredBirdQuantity > plannedBirdQuantity) ||
+        (hasPlannedFeedQuantity && deliveredFeedQuantity > plannedFeedQuantity) ||
+        (hasPlannedWeight && deliveredWeight > plannedWeight);
+    });
+  }
+
   async reopenCompletedTripForWeightMismatch(tripId: string): Promise<void> {
     const latest = await this.getDeliveryData(tripId);
     if (String(latest.trip['status'] ?? '') !== 'Completed') return;
@@ -376,7 +406,6 @@ export class TripService {
       const cumulativeCulls = prior.reduce((sum, item) => sum + Number(item['culls'] ?? 0), 0) + input.culls;
       const plannedTotal = Number(destination['orderedBroiler'] ?? 0) + Number(destination['orderedCulls'] ?? 0);
       const deliveredTotal = cumulativeBroiler + cumulativeCulls;
-      if (deliveredTotal > plannedTotal) throw new Error('The backend API does not support approved excess deliveries.');
       if (deliveredTotal < plannedTotal && !input.reason.trim()) throw new Error('Add a reason for the remaining delivery balance.');
     }
     const broilerRate = input.broilerRate ?? Number(destination['broilerRate'] ?? 0);
@@ -407,7 +436,8 @@ export class TripService {
     const allDestinationsDelivered = data.destinations.every((destination) => data.deliveries.some((item) =>
       String(item['vendorDestinationId'] ?? '') === String(destination['vendorDestinationId'] ?? '')
     ));
-    if (!allDestinationsDelivered || data.loadedBirds <= 0 || data.loadedBirds !== delivered || this.hasWeightReconciliationMismatch(data)) return false;
+    if (!allDestinationsDelivered || data.loadedBirds <= 0 || data.loadedBirds !== delivered ||
+      this.hasWeightReconciliationMismatch(data) || this.hasPlannedDeliveryExcess(data)) return false;
     if (pendingSupplierPickupIds.length) await this.tripApi.linkSupplierPickups(tripId, pendingSupplierPickupIds);
     if (pendingVendorDeliveryIds.length) await this.tripApi.linkVendorDeliveries(tripId, pendingVendorDeliveryIds);
     await this.tripApi.updateTripStatus(tripId, 'Completed');
@@ -417,7 +447,8 @@ export class TripService {
   async completeTripWhenDeliveriesSubmitted(tripId: string, pendingSupplierPickupIds: string[] = [], pendingVendorDeliveryIds: string[] = []): Promise<boolean> {
     const data = await this.getDeliveryData(tripId, pendingSupplierPickupIds, pendingVendorDeliveryIds);
     if (String(data.trip['status']) === 'Completed') return true;
-    if (String(data.trip['status']) === 'Pending reconciliation' || this.hasWeightReconciliationMismatch(data)) return false;
+    if (String(data.trip['status']) === 'Pending reconciliation' ||
+      this.hasWeightReconciliationMismatch(data) || this.hasPlannedDeliveryExcess(data)) return false;
     if (!data.destinations.length || data.destinations.some((destination) =>
       !data.deliveries.some((delivery) => String(delivery['vendorDestinationId']) === String(destination['vendorDestinationId']))
     )) return false;
@@ -483,6 +514,7 @@ export class TripService {
     const discrepancy = data.loadedBirds - delivered - mortality;
     const weightDifference = this.weightReconciliationDifference(data);
     const requiresApproval = discrepancy !== 0 || weightDifference > TRIP_WEIGHT_RECONCILIATION_TOLERANCE_KG ||
+      this.hasPlannedDeliveryExcess(data) ||
       String(data.trip['status'] ?? '') === 'Pending reconciliation';
     const canApproveReconciliation = this.auth.currentUser?.role === 'Organization Admin' &&
       this.rolePermissions.can('trips', 'approve');
