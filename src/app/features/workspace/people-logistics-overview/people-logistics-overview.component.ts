@@ -31,8 +31,14 @@ export class PeopleLogisticsOverviewComponent implements OnInit {
   buyingPartiesToClear: PartyDueSummary[] = [];
   loading = true;
   errorMessage = '';
+  tripsLoading = true;
+  tripsErrorMessage = '';
   tripsPage = 0;
-  tripsPageSize = 5;
+  readonly tripsPageSize = 5;
+  tripsTotalElements = 0;
+  tripsTotalPages = 0;
+  activeTripsCount = 0;
+  private tripsRequestId = 0;
   sellingPage = 0;
   sellingPageSize = 5;
   buyingPage = 0;
@@ -72,17 +78,43 @@ export class PeopleLogisticsOverviewComponent implements OnInit {
   }
 
   get activeTrips(): number {
-    return this.trips.filter((trip) => !['completed', 'closed', 'deleted'].includes(String(trip['status']).toLowerCase())).length;
+    return this.activeTripsCount;
   }
 
   get pagedTrips(): TripRecord[] {
-    return this.trips.slice(this.tripsPage * this.tripsPageSize, (this.tripsPage + 1) * this.tripsPageSize);
+    return this.trips;
   }
-  get tripsTotalPages(): number { return Math.ceil(this.trips.length / this.tripsPageSize); }
-  get tripsRangeStart(): number { return this.trips.length ? this.tripsPage * this.tripsPageSize + 1 : 0; }
-  get tripsRangeEnd(): number { return Math.min((this.tripsPage + 1) * this.tripsPageSize, this.trips.length); }
-  setTripsPage(page: number): void { this.tripsPage = Math.max(0, Math.min(page, Math.max(0, this.tripsTotalPages - 1))); }
-  changeTripsPageSize(size: number): void { this.tripsPageSize = Number(size) || 5; this.tripsPage = 0; }
+  async loadRecentTrips(): Promise<void> {
+    const requestId = ++this.tripsRequestId;
+    this.tripsLoading = true;
+    this.tripsErrorMessage = '';
+    try {
+      const response = await this.overviewApi.getRecentTrips(this.tripsPage, this.tripsPageSize);
+      if (requestId !== this.tripsRequestId) return;
+      this.trips = (response.content ?? [])
+        .map((trip) => ({
+          _demoId: String(trip.id),
+          tripNumber: 'TR-' + String(trip.id).padStart(4, '0'),
+          tripDate: trip.date ?? '',
+          vehicleId: String(trip.vehicleId ?? ''),
+          vehicleName: trip.vehicleName ?? '',
+          driverId: String(trip.driverId ?? ''),
+          driverName: trip.driverName ?? '',
+          route: trip.route ?? '',
+          status: trip.status ?? 'Assigned'
+        }))
+        .filter((record) => this.rolePermissions.canAccessRecord('trips', record));
+      this.tripsTotalElements = response.totalElements ?? 0;
+      this.tripsTotalPages = response.totalPages ?? 0;
+      this.activeTripsCount = response.activeTrips ?? 0;
+    } catch {
+      if (requestId === this.tripsRequestId) {
+        this.tripsErrorMessage = 'Recent trips could not be loaded. Please try again.';
+      }
+    } finally {
+      if (requestId === this.tripsRequestId) this.tripsLoading = false;
+    }
+  }
 
   get pagedSellingParties(): PartyDueSummary[] {
     return this.sellingPartiesWithDues.slice(this.sellingPage * this.sellingPageSize, (this.sellingPage + 1) * this.sellingPageSize);
@@ -107,10 +139,11 @@ export class PeopleLogisticsOverviewComponent implements OnInit {
   }
 
   async ngOnInit(): Promise<void> {
+    if (this.canSeeTrips) void this.loadRecentTrips();
     try {
       const response = await this.overviewApi.getOverview({
         employees: this.canSeeEmployees,
-        trips: this.canSeeTrips,
+        trips: false,
         sellingParties: this.canSeeSellingParties,
         buyingParties: this.canSeeBuyingParties
       });
@@ -122,20 +155,6 @@ export class PeopleLogisticsOverviewComponent implements OnInit {
           status: employee.status
         }))
         .filter((record) => this.rolePermissions.canAccessRecord('employees', record));
-
-      this.trips = (response.trips ?? [])
-        .map((trip) => ({
-          _demoId: String(trip.id),
-          tripNumber: `TR-${String(trip.id).padStart(4, '0')}`,
-          tripDate: trip.date ?? '',
-          vehicleId: String(trip.vehicleId ?? ''),
-          vehicleName: trip.vehicleName ?? '',
-          driverId: String(trip.driverId ?? ''),
-          driverName: trip.driverName ?? '',
-          route: trip.route ?? '',
-          status: trip.status ?? 'Assigned'
-        }))
-        .filter((record) => this.rolePermissions.canAccessRecord('trips', record));
 
       this.sellingPartiesWithDues = (response.sellingPartiesWithDues ?? [])
         .map((party) => ({ ...party, due: Number(party.due) || 0 }));

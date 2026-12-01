@@ -23,7 +23,7 @@
       @if (canSeeTrips) {
         <article class="metric-card">
           <span class="metric-label">TRIPS</span>
-          <a class="metric-count" routerLink="/people-logistics/trips"><strong>{{ trips.length }}</strong></a>
+          <a class="metric-count" routerLink="/people-logistics/trips"><strong>{{ tripsTotalElements }}</strong></a>
           <small>{{ activeTrips }} active</small>
         </article>
       }
@@ -47,10 +47,15 @@
       @if (canSeeTrips) {
         <article class="panel trip-panel">
           <header class="panel-heading">
-            <div><h2>Recent trips</h2><p>{{ trips.length }} trips in total</p></div>
+            <div><h2>Recent trips</h2><p>{{ tripsTotalElements }} trips in total</p></div>
             <a routerLink="/people-logistics/trips">View all <span>→</span></a>
           </header>
-          @if (trips.length) {
+          @if (tripsLoading) {
+            <p class="empty">Loading recent trips…</p>
+          } @else if (tripsErrorMessage) {
+            <p class="empty" role="alert">{{ tripsErrorMessage }}</p>
+            <button class="page-btn" type="button" (click)="loadRecentTrips()">Retry</button>
+          } @else if (tripsTotalElements) {
             <div class="table-wrap">
               <table>
                 <thead><tr><th>TRIP</th><th>DATE</th><th>ROUTE</th><th>DRIVER</th><th>VEHICLE</th><th>STATUS</th></tr></thead>
@@ -67,22 +72,6 @@
                   }
                 </tbody>
               </table>
-            </div>
-            <div class="pagination-bar" aria-label="Recent trips pagination">
-              <span class="pagination-summary">Showing {{ tripsRangeStart }}–{{ tripsRangeEnd }} of {{ trips.length }} trips</span>
-              <div class="pagination-controls">
-                <label class="page-size-label">
-                  Rows
-                  <select [value]="tripsPageSize" (change)="changeTripsPageSize($any($event.target).value)">
-                    <option value="5">5</option>
-                    <option value="10">10</option>
-                    <option value="25">25</option>
-                  </select>
-                </label>
-                <button class="page-btn" type="button" (click)="setTripsPage(tripsPage - 1)" [disabled]="tripsPage <= 0">Previous</button>
-                <span class="page-indicator">Page {{ tripsTotalPages ? tripsPage + 1 : 0 }} of {{ tripsTotalPages }}</span>
-                <button class="page-btn" type="button" (click)="setTripsPage(tripsPage + 1)" [disabled]="tripsPage + 1 >= tripsTotalPages">Next</button>
-              </div>
             </div>
           } @else { <p class="empty">No trips found.</p> }
         </article>
