@@ -108,7 +108,7 @@ export class AppComponent {
 
   get showApplicationShell(): boolean {
     const path = this.router.url.split('?')[0];
-    return !!this.auth.currentUser && path !== '/' && !path.startsWith('/info');
+    return !!this.auth.currentUser && path !== '/' && !path.startsWith('/info') && path !== '/platform';
   }
 
   get visibleNavigation(): typeof this.navigation {
