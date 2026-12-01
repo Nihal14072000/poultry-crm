@@ -115,7 +115,7 @@ export const routes: Routes = [
   { path: 'tenants', canActivate: [requireSessionGuard, requirePermissionGuard], data: { resource: 'tenants' }, loadComponent: () => import('./features/tenants/tenants.component').then((module) => module.TenantsComponent) },
   { path: 'roles', canActivate: [requireSessionGuard, requirePermissionGuard], data: { resource: 'users-roles' }, loadComponent: () => import('./features/roles/roles.component').then((module) => module.RolesComponent) },
   { path: 'access-denied', canActivate: [requireSessionGuard, redirectToAccessibleRouteGuard], loadComponent: () => import('./features/identity/access-denied/access-denied.component').then((module) => module.AccessDeniedComponent) },
-  { path: '', pathMatch: 'full', redirectTo: 'people-logistics/overview' },
+  { path: '', pathMatch: 'full', loadComponent: () => import('./features/public-info/info-page.component').then((module) => module.InfoPageComponent) },
   sectionRoute('farm-operations', farmOperations, [
     { path: '', pathMatch: 'full', redirectTo: 'farms' },
     { path: 'farms/:farmCode', canActivate: [requirePermissionGuard], data: { resource: 'farms' }, loadComponent: () => import('./features/farm-operations/farm-detail/farm-detail.component').then((module) => module.FarmDetailComponent) },
