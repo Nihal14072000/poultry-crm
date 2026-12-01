@@ -1,0 +1,114 @@
+<main class="scorecard-page">
+  <header class="page-heading">
+    <div>
+      <div class="eyebrow">LOGISTICS <span>/</span> SHRINKAGE &amp; MORTALITY</div>
+      <h1>Shrinkage &amp; Mortality Scorecard</h1>
+      <p>Track weight shrinkage and bird mortality across drivers, vehicles, routes, and suppliers.</p>
+    </div>
+    <div class="filter-bar">
+      <label>From<input type="date" [(ngModel)]="fromDate" [disabled]="loading"></label>
+      <label>To<input type="date" [(ngModel)]="toDate" [disabled]="loading"></label>
+      <button class="btn btn-primary btn-sm" type="button" (click)="load()" [disabled]="loading">Apply</button>
+      @if (fromDate || toDate) {
+        <button class="btn btn-outline-secondary btn-sm" type="button" (click)="resetFilters()" [disabled]="loading">Reset</button>
+      }
+    </div>
+  </header>
+
+  @if (errorMessage) { <p class="feedback error" role="alert">{{ errorMessage }}</p> }
+
+  @if (loading) {
+    <app-loading-skeleton variant="table" />
+  } @else if (data) {
+    <section class="metric-grid" aria-label="Overall shrinkage and mortality metrics">
+      <article class="metric-card">
+        <span class="metric-label">TRIPS ANALYZED</span>
+        <strong>{{ data.summary.totalTrips | number }}</strong>
+        <small>{{ data.summary.loadedBirds | number }} birds loaded · {{ data.summary.deliveredBirds | number }} delivered</small>
+      </article>
+      <article class="metric-card">
+        <span class="metric-label">TOTAL SHRINKAGE</span>
+        <strong>{{ data.summary.shrinkagePct | number:'1.2-2' }}%</strong>
+        <small>{{ data.summary.shrinkageWeight | number:'1.2-2' }} kg lost ({{ data.summary.loadedWeight | number:'1.0-2' }} -> {{ data.summary.deliveredWeight | number:'1.0-2' }} kg)</small>
+      </article>
+      <article class="metric-card">
+        <span class="metric-label">TOTAL MORTALITY</span>
+        <strong>{{ data.summary.mortalityPct | number:'1.2-2' }}%</strong>
+        <small>{{ data.summary.mortalityBirds | number }} birds recorded</small>
+      </article>
+    </section>
+
+    <div class="tab-bar" role="tablist" aria-label="Scorecard breakdown">
+      <button type="button" [class.active]="activeTab === 'all'" (click)="activeTab = 'all'">All</button>
+      <button type="button" [class.active]="activeTab === 'driver'" (click)="activeTab = 'driver'">Drivers ({{ data.byDriver.length }})</button>
+      <button type="button" [class.active]="activeTab === 'vehicle'" (click)="activeTab = 'vehicle'">Vehicles ({{ data.byVehicle.length }})</button>
+      <button type="button" [class.active]="activeTab === 'route'" (click)="activeTab = 'route'">Routes ({{ data.byRoute.length }})</button>
+      <button type="button" [class.active]="activeTab === 'supplier'" (click)="activeTab = 'supplier'">Suppliers ({{ data.bySupplier.length }})</button>
+    </div>
+
+    <ng-template #scorecardTable let-rows let-entityLabel="entityLabel">
+      @if (!rows.length) {
+        <p class="empty">No trip data available for this period.</p>
+      } @else {
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>{{ entityLabel }}</th>
+                <th>TRIPS</th>
+                <th>LOADED (KG / BIRDS)</th>
+                <th>DELIVERED (KG / BIRDS)</th>
+                <th>SHRINKAGE (KG)</th>
+                <th>SHRINKAGE %</th>
+                <th>MORTALITY (BIRDS)</th>
+                <th>MORTALITY %</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (row of rows; track row.key) {
+                <tr>
+                  <td><strong>{{ row.label }}</strong></td>
+                  <td>{{ row.tripCount }}</td>
+                  <td>{{ row.loadedWeight | number:'1.2-2' }} kg · {{ row.loadedBirds | number }}</td>
+                  <td>{{ row.deliveredWeight | number:'1.2-2' }} kg · {{ row.deliveredBirds | number }}</td>
+                  <td>{{ row.shrinkageWeight | number:'1.2-2' }} kg</td>
+                  <td><span class="pct-badge" [ngClass]="severityClass(row.shrinkagePct)">{{ row.shrinkagePct | number:'1.2-2' }}%</span></td>
+                  <td>{{ row.mortalityBirds | number }}</td>
+                  <td><span class="pct-badge" [ngClass]="severityClass(row.mortalityPct)">{{ row.mortalityPct | number:'1.2-2' }}%</span></td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    </ng-template>
+
+    @if (activeTab === 'all' || activeTab === 'driver') {
+      <section class="panel">
+        <div class="panel-heading"><div><span class="step">BY DRIVER</span><h2>Driver scorecard</h2></div></div>
+        <ng-container *ngTemplateOutlet="scorecardTable; context: { $implicit: rowsFor('driver'), entityLabel: 'DRIVER' }"></ng-container>
+      </section>
+    }
+
+    @if (activeTab === 'all' || activeTab === 'vehicle') {
+      <section class="panel">
+        <div class="panel-heading"><div><span class="step">BY VEHICLE</span><h2>Vehicle scorecard</h2></div></div>
+        <ng-container *ngTemplateOutlet="scorecardTable; context: { $implicit: rowsFor('vehicle'), entityLabel: 'VEHICLE' }"></ng-container>
+      </section>
+    }
+
+    @if (activeTab === 'all' || activeTab === 'route') {
+      <section class="panel">
+        <div class="panel-heading"><div><span class="step">BY ROUTE</span><h2>Route scorecard</h2></div></div>
+        <ng-container *ngTemplateOutlet="scorecardTable; context: { $implicit: rowsFor('route'), entityLabel: 'ROUTE' }"></ng-container>
+      </section>
+    }
+
+    @if (activeTab === 'all' || activeTab === 'supplier') {
+      <section class="panel">
+        <div class="panel-heading"><div><span class="step">BY SUPPLIER</span><h2>Supplier scorecard</h2><p>Multi-supplier trips attribute delivered weight &amp; mortality proportionally by pickup share.</p></div></div>
+        <ng-container *ngTemplateOutlet="scorecardTable; context: { $implicit: rowsFor('supplier'), entityLabel: 'SUPPLIER' }"></ng-container>
+      </section>
+    }
+  }
+</main>

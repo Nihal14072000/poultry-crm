@@ -228,6 +228,7 @@ export const navigationScreenResources: Record<string, ScreenResource> = {
   '/people-logistics/vehicle-assignments': 'vehicle-assignments',
   '/people-logistics/trips': 'trips',
   '/people-logistics/deliveries': 'deliveries',
+  '/people-logistics/shrinkage-scorecard': 'trips',
   '/finance/overview': 'finance',
   '/finance/receivables': 'receivables',
   '/finance/payables': 'payables',

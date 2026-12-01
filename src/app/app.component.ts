@@ -75,7 +75,8 @@ export class AppComponent {
       links: [
         { label: 'Overview', path: '/people-logistics/overview', icon: 'dispatch' },
         { label: 'Trips', path: '/people-logistics/trips', icon: 'dispatch' },
-        { label: 'Deliveries', path: '/people-logistics/deliveries', icon: 'dispatch' }
+        { label: 'Deliveries', path: '/people-logistics/deliveries', icon: 'dispatch' },
+        { label: 'Shrinkage & mortality', path: '/people-logistics/shrinkage-scorecard', icon: 'analytics' }
       ]
     },
     {

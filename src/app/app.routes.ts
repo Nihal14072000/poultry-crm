@@ -127,6 +127,7 @@ export const routes: Routes = [
   sectionRoute('people-logistics', peoplePages, [
     { path: '', pathMatch: 'full', redirectTo: 'overview' },
     { path: 'overview', canActivate: [requirePermissionGuard], data: { resource: 'dashboard' }, loadComponent: () => import('./features/workspace/people-logistics-overview/people-logistics-overview.component').then((module) => module.PeopleLogisticsOverviewComponent) },
+    { path: 'shrinkage-scorecard', canActivate: [requirePermissionGuard], data: { resource: 'trips' }, loadComponent: () => import('./features/insights/shrinkage-scorecard/shrinkage-scorecard.component').then((module) => module.ShrinkageScorecardComponent) },
     { path: 'fleet', redirectTo: 'vehicles', pathMatch: 'full' },
     { path: 'buying-parties', canActivate: [requirePermissionGuard], data: { resource: 'suppliers', title: 'Sundry Creditors', partyType: 'buying' }, loadComponent: () => import('./features/people-logistics/parties/party-directory.component').then((module) => module.PartyDirectoryComponent) },
     { path: 'buying-parties/:partyId', canActivate: [requirePermissionGuard], data: { resource: 'suppliers', partyType: 'buying' }, loadComponent: () => import('./features/people-logistics/parties/party-details.component').then((module) => module.PartyDetailsComponent) },
