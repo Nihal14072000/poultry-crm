@@ -34,11 +34,7 @@ export class HeaderControlsComponent implements OnInit {
     private readonly rolePermissions: RolePermissionService
   ) {}
 
-  ngOnInit(): void {
-    if (this.auth.isAuthenticated) {
-      void this.loadNotifications();
-    }
-  }
+  ngOnInit(): void {}
 
   toggleNotifications(event: MouseEvent): void {
     const button = event.currentTarget;
@@ -59,7 +55,7 @@ export class HeaderControlsComponent implements OnInit {
     this.notificationsLoading = true;
     this.notificationsError = '';
     try {
-      const trips = await this.tripApi.getTrips();
+      const { items: trips } = await this.tripApi.getTripsPage(0, 10);
       const user = this.auth.currentUser;
       const userId = user?.id ?? user?._demoId;
       const userTrips = userId !== undefined

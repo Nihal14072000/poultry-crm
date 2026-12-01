@@ -309,6 +309,21 @@ describe('TripDeliveriesComponent payments', () => {
     expect(component.unreconciled()).toBe(5);
   });
 
+  it('advances trip progress when a partial delivery is recorded', () => {
+    component.destinations = [
+      { vendorDestinationId: '51', orderedBroiler: 10, orderedCulls: 0 },
+      { vendorDestinationId: '52', orderedBroiler: 10, orderedCulls: 0 }
+    ];
+
+    expect(component.progress()).toBe(0);
+
+    component.deliveries = [{ vendorDestinationId: '51', broiler: 2, culls: 0 }];
+
+    expect(component.destinationStatus(component.destinations[0])).toBe('In Progress');
+    expect(component.recordedDestinations()).toBe(1);
+    expect(component.progress()).toBe(50);
+  });
+
   it('shows reconciliation only when actual received birds do not match delivery plus mortality', () => {
     component.loadedBroiler = 100;
     component.loadedCulls = 0;
@@ -325,6 +340,29 @@ describe('TripDeliveriesComponent payments', () => {
     component.deliveries = [{ broiler: 95, culls: 0 }];
     expect(component.unreconciled()).toBe(-5);
     expect(component.hasReconciliationMismatch).toBeTrue();
+  });
+
+  it('flags actual quantity or weight above the planned destination for reconciliation', () => {
+    component.destinations = [
+      {
+        vendorDestinationId: '51', orderedBroiler: 5, orderedCulls: 0,
+        orderedBroilerWeight: 12, orderedCullsWeight: 0, orderedFeedWeight: 0
+      },
+      {
+        vendorDestinationId: '52', orderedBroiler: 5, orderedCulls: 0,
+        orderedBroilerWeight: 10, orderedCullsWeight: 0, orderedFeedWeight: 0
+      }
+    ];
+    component.deliveries = [
+      { vendorDestinationId: '51', broiler: 6, broilerWeight: 12 },
+      { vendorDestinationId: '52', broiler: 5, broilerWeight: 12 }
+    ];
+
+    expect(component.hasPlannedDeliveryExcess).toBeTrue();
+
+    component.deliveries[0]['broiler'] = 5;
+    component.deliveries[1]['broilerWeight'] = 10;
+    expect(component.hasPlannedDeliveryExcess).toBeFalse();
   });
 
   it('does not treat a missing destination delivery as a bird-count reconciliation mismatch', () => {

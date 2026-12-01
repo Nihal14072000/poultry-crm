@@ -477,6 +477,26 @@ export class TripDeliveriesComponent implements OnInit {
       this.number(this.feedWeight) * this.number(this.feedRate);
   }
   get hasReconciliationMismatch(): boolean { return this.unreconciled() !== 0; }
+  get hasPlannedDeliveryExcess(): boolean {
+    return this.destinations.some((destination) => {
+      const id = this.id(destination);
+      const plannedQuantity = this.number(destination['orderedBroiler']) + this.number(destination['orderedCulls']);
+      const deliveredQuantity = this.delivered(id, 'broiler') + this.delivered(id, 'culls');
+      const plannedFeed = this.number(destination['orderedFeed']);
+      const deliveredFeed = this.delivered(id, 'feed');
+      const plannedWeight = this.number(destination['orderedBroilerWeight']) +
+        this.number(destination['orderedCullsWeight']) + this.number(destination['orderedFeedWeight']);
+      const deliveredWeight = this.deliveredWeight(id, 'broiler') +
+        this.deliveredWeight(id, 'culls') + this.deliveredWeight(id, 'feed');
+      const hasPlannedQuantity = destination['orderedBroiler'] != null || destination['orderedCulls'] != null;
+      const hasPlannedFeed = destination['orderedFeed'] != null;
+      const hasPlannedWeight = destination['orderedBroilerWeight'] != null ||
+        destination['orderedCullsWeight'] != null || destination['orderedFeedWeight'] != null;
+      return (hasPlannedQuantity && deliveredQuantity > plannedQuantity) ||
+        (hasPlannedFeed && deliveredFeed > plannedFeed) ||
+        (hasPlannedWeight && deliveredWeight > plannedWeight);
+    });
+  }
   readonly weightToleranceKg = TRIP_WEIGHT_RECONCILIATION_TOLERANCE_KG;
   get hasWeightReconciliationMismatch(): boolean {
     const allDestinationsDelivered = this.destinations.length > 0 && this.destinations.every((destination) =>
@@ -604,14 +624,13 @@ export class TripDeliveriesComponent implements OnInit {
       this.number(form.feedWeight) * this.number(planned?.feed.rate);
   }
   completedSupplierPickups(): number { return this.supplierReceiptForms.filter((form) => !!this.supplierReceipt(form.vendorId)).length; }
-  completedDestinations(): number { return this.destinations.filter((destination) => this.destinationStatus(destination) === 'Delivered').length; }
-  totalProgressItems(): number { return this.supplierReceiptForms.length + this.destinations.length; }
-  completedProgressItems(): number { return this.completedSupplierPickups() + this.completedDestinations(); }
+  recordedDestinations(): number {
+    return this.destinations.filter((destination) => this.entries(this.id(destination)).length > 0).length;
+  }
   progress(): number {
-    if (String(this.trip?.['status'] ?? '') === 'Completed' || (this.allSupplierReceiptsSaved() && this.totalLoaded() > 0 && this.totalLoaded() === this.totalDelivered())) {
-      return 100;
-    }
-    return this.totalProgressItems() ? Math.round(this.completedProgressItems() * 100 / this.totalProgressItems()) : 0;
+    return this.destinations.length
+      ? Math.round(this.recordedDestinations() * 100 / this.destinations.length)
+      : 0;
   }
   destinationStatus(destination: TripRecord): string {
     const id = this.id(destination); const destinationEntries = this.entries(id); const count = destinationEntries.length;
@@ -684,19 +703,12 @@ export class TripDeliveriesComponent implements OnInit {
       deliverySaved = true;
       if (!editing && !this.pendingVendorDeliveryIds.includes(deliveryId)) this.pendingVendorDeliveryIds.push(deliveryId);
       this.persistPendingVendorDeliveries(tripId);
-      const autoCompleted = !editing && await this.service.completeTripIfQuantitiesMatch(tripId, this.pendingPickupIds(), this.pendingDeliveryIds());
-      if (autoCompleted) {
-        this.clearPendingSupplierPickups(tripId);
-        this.clearPendingVendorDeliveries(tripId);
-      }
       this.cancelEntry();
       await this.load();
       this.toast.success(
-        autoCompleted
-          ? 'Delivery saved. Actual pickup and vendor destination quantities match — trip marked Completed.'
-          : editing
-            ? 'Actual delivery updated successfully.'
-            : 'Delivery saved successfully. Record mortality if applicable, review reconciliation, and complete the trip below.'
+        editing
+          ? 'Actual delivery updated successfully.'
+          : 'Delivery saved successfully. Record mortality if applicable, review reconciliation, and complete the trip below.'
       );
     } catch (e) {
       if (deliverySaved && this.trip) {

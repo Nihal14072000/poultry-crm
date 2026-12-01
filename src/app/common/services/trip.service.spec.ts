@@ -100,6 +100,7 @@ describe('TripService', () => {
       mortalities: [],
       loadedBroiler: 0, loadedCulls: 0, loadedBirds: 0
     });
+
     tripApi.saveVendorDelivery.and.resolveTo('83');
     tripApi.saveSupplierPickup.and.resolveTo('77');
 
@@ -118,6 +119,32 @@ describe('TripService', () => {
     }), '83');
   });
 
+  it('saves delivery quantities and weights above the planned stop amounts', async () => {
+    tripApi.getDeliveryData.and.resolveTo({
+      trip: { _demoId: 'trip-12', status: 'In transit', feedUnit: 'kg' },
+      supplierPickups: [],
+      supplierReceipts: [],
+      destinations: [{
+        vendorDestinationId: '51', orderedBroiler: 5, orderedCulls: 0,
+        orderedBroilerWeight: 10, orderedCullsWeight: 0, orderedFeedWeight: 0
+      }],
+      deliveries: [],
+      mortalities: [],
+      loadedBroiler: 6, loadedCulls: 0, loadedBirds: 6
+    });
+    tripApi.saveVendorDelivery.and.resolveTo('delivery-1');
+
+    await expectAsync(service.saveDelivery('trip-12', '51', {
+      broiler: 6, broilerWeight: 12, broilerRate: 120,
+      culls: 0, cullsWeight: 0, cullsRate: 45,
+      feed: 0, feedWeight: 0, feedRate: 25,
+      remarks: '', reason: ''
+    })).toBeResolvedTo('delivery-1');
+
+    expect(tripApi.saveVendorDelivery).toHaveBeenCalledWith('trip-12', '51', jasmine.objectContaining({
+      broiler: 6, broilerWeight: 12
+    }), undefined);
+  });
 
   it('lets Organization Admin update an existing supplier pickup on a completed trip', async () => {
     currentUser = {
@@ -388,6 +415,40 @@ describe('TripService', () => {
 
     expect(result).toBe('submitted');
     expect(tripApi.updateTripStatus).toHaveBeenCalledWith('trip-1', 'Pending reconciliation');
+  });
+
+  it('requires reconciliation when delivery quantity or weight exceeds the planned stop', async () => {
+    tripApi.getDeliveryData.and.resolveTo({
+      trip: { status: 'In transit', _demoId: 'trip-excess', feedUnit: 'kg' },
+      destinations: [
+        {
+          vendorDestinationId: 'dest-quantity', orderedBroiler: 5, orderedCulls: 0,
+          orderedBroilerWeight: 12, orderedCullsWeight: 0, orderedFeedWeight: 0
+        },
+        {
+          vendorDestinationId: 'dest-weight', orderedBroiler: 5, orderedCulls: 0,
+          orderedBroilerWeight: 10, orderedCullsWeight: 0, orderedFeedWeight: 0
+        }
+      ],
+      deliveries: [
+        { vendorDestinationId: 'dest-quantity', broiler: 6, broilerWeight: 12 },
+        { vendorDestinationId: 'dest-weight', broiler: 5, broilerWeight: 12 }
+      ],
+      supplierPickups: [{
+        vendorId: 'sup-1', vendorName: 'Supplier',
+        broiler: { quantity: 11, weight: 24, rate: 10, total: 240 },
+        culls: { quantity: 0, weight: 0, rate: 0, total: 0 },
+        feed: { quantity: 0, weight: 0, rate: 0, total: 0 }, total: 240
+      }],
+      supplierReceipts: [{ vendorId: 'sup-1', broilerWeight: 24, cullsWeight: 0, feedWeight: 0 }],
+      mortalities: [],
+      loadedBroiler: 11,
+      loadedCulls: 0,
+      loadedBirds: 11
+    });
+
+    await expectAsync(service.submitForReconciliation('trip-excess')).toBeResolvedTo('submitted');
+    expect(tripApi.updateTripStatus).toHaveBeenCalledWith('trip-excess', 'Pending reconciliation');
   });
 
   it('allows Organization Admin to approve and complete a discrepant trip', async () => {
