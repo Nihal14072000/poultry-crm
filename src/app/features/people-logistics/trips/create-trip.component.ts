@@ -4,7 +4,7 @@ import { CommonModule } from '@angular/common';
 import { Component, OnInit } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { TripExpenseInput, TripPaymentInput, TripRecord, VendorDeliveryInput, VendorPickupInput } from '../../../common/models/trip.model';
+import { TripRecord, VendorDeliveryInput, VendorPickupInput } from '../../../common/models/trip.model';
 import { DirectoryService } from '../../../common/services/directory.service';
 import { RolePermissionService } from '../../../common/services/role-permission.service';
 import { SessionAuthService } from '../../../common/services/session-auth.service';
@@ -37,8 +37,9 @@ interface TripFormDraft {
   tripDate: string;
   vendorPickups: VendorPickupForm[];
   deliveryStops: VendorDeliveryForm[];
-  payments: TripPaymentInput[];
-  expenses: TripExpenseInput[];
+  // Legacy draft fields are intentionally ignored after removing initial finance from trip creation.
+  payments?: unknown[];
+  expenses?: unknown[];
   nextPickupKey: number;
   nextDeliveryKey: number;
 }
@@ -56,8 +57,7 @@ function isTripFormDraft(value: unknown): value is TripFormDraft {
     !['selectedSupervisorId', 'selectedVehicleId', 'selectedDriverId', 'route', 'tripDate'].every((key) => typeof value[key] === 'string') ||
     (value['selectedLabourId'] !== undefined && typeof value['selectedLabourId'] !== 'string') ||
     !Number.isSafeInteger(value['nextPickupKey']) || !Number.isSafeInteger(value['nextDeliveryKey']) ||
-    !Array.isArray(value['vendorPickups']) || !Array.isArray(value['deliveryStops']) ||
-    !Array.isArray(value['payments']) || !Array.isArray(value['expenses'])) return false;
+    !Array.isArray(value['vendorPickups']) || !Array.isArray(value['deliveryStops'])) return false;
 
   const isLine = (line: unknown): boolean => isObject(line) &&
     ['quantity', 'weight', 'rate'].every((field) => isNullableNumber(line[field]));
@@ -68,17 +68,7 @@ function isTripFormDraft(value: unknown): value is TripFormDraft {
     typeof item['key'] === 'number' && Number.isSafeInteger(item['key']) && typeof item['vendorDestinationId'] === 'string' &&
     ['broilerQuantity', 'broilerWeight', 'broilerRate', 'cullsQuantity', 'cullsWeight', 'cullsRate',
       'feedQuantity', 'feedWeight', 'feedRate'].every((field) => isNullableNumber(item[field]));
-  const isPayment = (item: unknown): item is TripPaymentInput => isObject(item) &&
-    ['paymentType', 'partyId', 'paymentDate', 'paymentMethod'].every((field) => typeof item[field] === 'string') &&
-    isNullableNumber(item['amount']) &&
-    (item['reference'] === undefined || typeof item['reference'] === 'string') &&
-    (item['note'] === undefined || typeof item['note'] === 'string');
-  const isExpense = (item: unknown): item is TripExpenseInput => isObject(item) &&
-    typeof item['category'] === 'string' && typeof item['expenseDate'] === 'string' &&
-    isNullableNumber(item['amount']) && (item['note'] === undefined || typeof item['note'] === 'string');
-
-  return value['vendorPickups'].every(isPickup) && value['deliveryStops'].every(isDelivery) &&
-    value['payments'].every(isPayment) && value['expenses'].every(isExpense);
+  return value['vendorPickups'].every(isPickup) && value['deliveryStops'].every(isDelivery);
 }
 
 function emptyPickup(key: number): VendorPickupForm {
@@ -127,8 +117,6 @@ export class CreateTripComponent implements OnInit {
   feedUnit = '';
   editTripId = '';
   vendorPickups: VendorPickupForm[] = [emptyPickup(1)];
-  payments: TripPaymentInput[] = [];
-  expenses: TripExpenseInput[] = [];
   loading = true;
   saving = false;
   submitted = false;
@@ -255,8 +243,6 @@ export class CreateTripComponent implements OnInit {
       tripDate: this.tripDate,
       vendorPickups: this.vendorPickups,
       deliveryStops: this.deliveryStops,
-      payments: this.payments,
-      expenses: this.expenses,
       nextPickupKey: this.nextPickupKey,
       nextDeliveryKey: this.nextDeliveryKey
     };
@@ -296,8 +282,6 @@ export class CreateTripComponent implements OnInit {
     this.tripDate = draft.tripDate;
     this.vendorPickups = draft.vendorPickups;
     this.deliveryStops = draft.deliveryStops;
-    this.payments = draft.payments;
-    this.expenses = draft.expenses;
     this.nextPickupKey = Math.max(draft.nextPickupKey, ...draft.vendorPickups.map((pickup) => pickup.key + 1));
     this.nextDeliveryKey = Math.max(draft.nextDeliveryKey, ...draft.deliveryStops.map((stop) => stop.key + 1));
     this.lastPersistedDraft = stored;
@@ -429,18 +413,6 @@ export class CreateTripComponent implements OnInit {
     }
   }
 
-  addPayment(): void { this.payments = [...this.payments, { paymentType: 'BUYER_RECEIPT', partyId: '', amount: null, paymentDate: this.tripDate, paymentMethod: 'UPI' }]; }
-  removePayment(index: number): void { this.payments = this.payments.filter((_, itemIndex) => itemIndex !== index); }
-  changePaymentType(payment: TripPaymentInput): void { payment.partyId = ''; }
-  paymentParties(payment: TripPaymentInput): TripRecord[] { return payment.paymentType === 'BUYER_RECEIPT' ? this.vendors : this.deliveryVendors; }
-  addExpense(): void { this.expenses = [...this.expenses, { category: '', amount: null, expenseDate: this.tripDate }]; }
-  removeExpense(index: number): void { this.expenses = this.expenses.filter((_, itemIndex) => itemIndex !== index); }
-
-  get financeError(): string {
-    const paymentsValid = this.payments.every(payment => payment.partyId && Number(payment.amount) > 0 && /^\d{4}-\d{2}-\d{2}$/.test(payment.paymentDate));
-    const expensesValid = this.expenses.every(expense => expense.category.trim() && Number(expense.amount) > 0 && /^\d{4}-\d{2}-\d{2}$/.test(expense.expenseDate));
-    return paymentsValid && expensesValid ? '' : 'Each payment needs a party, positive amount and date; each expense needs a category, positive amount and date.';
-  }
 
   lineTotal(pickup: VendorPickupForm, kind: PickupKind): number {
     const line = pickup[kind];
@@ -534,7 +506,7 @@ export class CreateTripComponent implements OnInit {
     }
     if (!this.selectedVehicleId || !this.selectedDriverId || !this.selectedLabourId || !this.route.trim() ||
     !this.tripDate ||
-      !this.vendorPickups.length || this.hasPickupError || this.capacityError || this.financeError || !this.feedUnit ||
+      !this.vendorPickups.length || this.hasPickupError || this.capacityError || !this.feedUnit ||
       !this.selectedSupervisorId || this.deliveryStopError) {
       this.errorMessage = 'Review the trip assignment, assigned supervisor, vendor destinations, and pickup details.';
       return;
@@ -559,8 +531,6 @@ export class CreateTripComponent implements OnInit {
         vendorPickups: this.vendorPickups,
         supervisorId: this.selectedSupervisorId,
         vendorDeliveries: this.deliveryStops.map(({ key: _key, ...stop }) => stop),
-        payments: this.payments,
-        expenses: this.expenses
       };
       if (this.editTripId) {
         await this.tripApi.updateTrip(this.editTripId, input, this.formOptions);
