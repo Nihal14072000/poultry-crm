@@ -12,7 +12,6 @@
 .section-icon { align-items: center; background: #eef5ed; border-radius: 7px; color: #47734f; display: inline-flex; flex: 0 0 32px; font-size: 9px; font-weight: 700; height: 32px; justify-content: center; }
 .trip-assignment-fields { display: flex; flex-wrap: wrap; gap: 15px; }
 .trip-assignment-fields > label { flex: 1 1 220px; }
-.assignment-grid { display: grid; gap: 15px; grid-template-columns: repeat(3,minmax(0,1fr)); }
 label { color: #657169; display: flex; flex-direction: column; font-size: 9px; font-weight: 650; gap: 6px; min-width: 0; }
 .field-label { align-items: baseline; display: flex; gap: 3px; }
 select,input { background: #fff; border: 1px solid #e1e7e0; border-radius: 5px; color: #49584e; font-size: 10px; height: 36px; min-width: 0; padding: 0 10px; width: 100%; }
@@ -74,15 +73,11 @@ select:focus,input:focus { border-color: #a3c793; box-shadow: 0 0 0 2px rgba(163
 .state { color: #879289; font-size: 11px; min-height: 160px; text-align: center; }
 @keyframes arrive { from { opacity: .7; transform: translateY(2px); } to { opacity: 1; transform: translateY(0); } }
 @media(max-width:800px) {
-  .assignment-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
-  .assignment-grid label:last-child { grid-column: span 2; }
   .summary-grid { grid-template-columns: repeat(3,minmax(0,1fr)); }
 }
 @media(max-width:560px) {
   .page-heading { align-items: flex-start; flex-direction: column; gap: 12px; }
   .panel { padding: 15px 12px; }
-  .assignment-grid { grid-template-columns: minmax(0,1fr); }
-  .assignment-grid label:last-child { grid-column: auto; }
   .vendor-card-heading { padding: 11px; }
   .vendor-hint { margin-left: 0; }
   .pickup-table { min-width: 700px; }
