@@ -126,7 +126,7 @@ export class PeopleLogisticsOverviewComponent implements OnInit {
       this.trips = (response.trips ?? [])
         .map((trip) => ({
           _demoId: String(trip.id),
-          tripNumber: `TR-${String(trip.id).padStart(4, '0')}`,
+          tripNumber: String(trip.tripNumber ?? '').trim() || `TR-${String(trip.id).padStart(4, '0')}`,
           tripDate: trip.date ?? '',
           vehicleId: String(trip.vehicleId ?? ''),
           vehicleName: trip.vehicleName ?? '',
