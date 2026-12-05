@@ -62,7 +62,7 @@
       <button class="mobile-menu-toggle" type="button" aria-label="Open navigation" aria-controls="mobile-navigation" [attr.aria-expanded]="mobileNavigationOpen" (click)="toggleMobileNavigation()">
         <span></span><span></span><span></span>
       </button>
-      <div class="breadcrumbs"><span>Bilal Poultry</span><span class="crumb-divider">/</span><strong>Operations</strong></div>
+      <div class="breadcrumbs"><span>{{ organizationName }}</span><span class="crumb-divider">/</span><strong>Operations</strong></div>
       <div class="topbar-actions">
         <app-header-controls></app-header-controls>
       </div>
