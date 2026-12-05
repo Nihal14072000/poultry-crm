@@ -11,6 +11,7 @@ export interface PeopleLogisticsOverviewResponse {
   }>;
   trips: Array<{
     id: number;
+    tripNumber?: string;
     date: string | null;
     vehicleId: number | null;
     vehicleName: string;

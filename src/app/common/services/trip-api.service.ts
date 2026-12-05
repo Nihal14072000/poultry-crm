@@ -33,6 +33,7 @@ interface ApiParty extends ApiEntity {
 
 interface ApiTrip extends Record<string, unknown> {
   tripId?: number;
+  tripNumber?: string;
   id?: number;
   vehicle?: ApiEntity;
   driver?: Employee;
@@ -1066,7 +1067,7 @@ export class TripApiService {
     const supervisor = trip.supervisor ?? supervisors.get(String(supervisorId));
     return {
       _demoId: String(id),
-      tripNumber: `TR-${String(id).padStart(4, '0')}`,
+      tripNumber: String(trip.tripNumber ?? '').trim() || `TR-${String(id).padStart(4, '0')}`,
       tripDate: trip.date,
       vehicleId: String(vehicleId ?? ''),
       vehicleName: String(vehicle?.['vehNumber'] ?? ''),
