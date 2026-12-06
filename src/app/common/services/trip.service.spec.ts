@@ -279,7 +279,7 @@ describe('TripService', () => {
 
   it('recalculates and persists pickup totals for multiple vendors', async () => {
     const summary = summarizeTrip(input);
-    expect(summary).toEqual({ vendors: 1, broiler: 12, broilerWeight: 0, culls: 2, cullsWeight: 0, feed: 10, feedWeight: 0, birds: 14, totalWeight: 0, grandTotal: 1460 });
+    expect(summary).toEqual({ vendors: 1, broiler: 12, broilerWeight: 0, culls: 2, cullsWeight: 0, feed: 10, feedWeight: 0, birds: 14, totalWeight: 0, dropBroilerWeight: 0, dropCullsWeight: 0, dropFeedWeight: 0, dropTotalWeight: 0, grandTotal: 1460 });
 
     const multiVendorInput: CreateTripInput = {
       ...input,
@@ -391,6 +391,12 @@ describe('TripService', () => {
         broiler: { quantity: 12, weight: 24.5, rate: 100 },
         culls: { quantity: 2, weight: 3.25, rate: 30 },
         feed: { quantity: 10, weight: 50, rate: 20 }
+      }],
+      vendorDeliveries: [{
+        vendorDestinationId: 'destination-1',
+        broilerQuantity: 10, broilerWeight: 20, broilerRate: 1,
+        cullsQuantity: 2, cullsWeight: 5.5, cullsRate: 1,
+        feedQuantity: 8, feedWeight: 40, feedRate: 1
       }]
     });
 
@@ -401,6 +407,10 @@ describe('TripService', () => {
     expect(summary.feed).toBe(10);
     expect(summary.feedWeight).toBe(50);
     expect(summary.totalWeight).toBe(77.75);
+    expect(summary.dropBroilerWeight).toBe(20);
+    expect(summary.dropFeedWeight).toBe(40);
+    expect(summary.dropCullsWeight).toBe(5.5);
+    expect(summary.dropTotalWeight).toBe(65.5);
   });
 
   it('shows empty and invalid totals as finite non-negative values', () => {
