@@ -212,10 +212,11 @@
         <div class="summary-heading"><span class="section-icon" aria-hidden="true">04</span><div><span class="step">TRIP SUMMARY</span><h2>Supplier receipt totals</h2></div></div>
         <div class="summary-grid">
           <div><span>Total Vendors</span><strong>{{ summary.vendors }}</strong></div>
-          <div><span>Total Broiler</span><strong>{{ summary.broiler | number }}</strong><small>birds</small></div>
-          <div><span>Total Culls</span><strong>{{ summary.culls | number }}</strong><small>birds</small></div>
+          <div><span>Total Broiler</span><strong>{{ summary.broiler | number }}</strong><small>{{ summary.broilerWeight | number:'1.0-2' }} kg</small></div>
+          <div><span>Total Culls</span><strong>{{ summary.culls | number }}</strong><small>{{ summary.cullsWeight | number:'1.0-2' }} kg</small></div>
           <div><span>Total Birds</span><strong>{{ summary.birds | number }}</strong><small>broiler + culls</small></div>
-          <div><span>Total Feed</span><strong>{{ summary.feed | number:'1.0-2' }}</strong><small>{{ feedUnit }}</small></div>
+          <div><span>Total Feed</span><strong>{{ summary.feed | number:'1.0-2' }}</strong><small>{{ summary.feedWeight | number:'1.0-2' }} kg · {{ feedUnit }}</small></div>
+          <div><span>Total Weight</span><strong>{{ summary.totalWeight | number:'1.0-2' }} kg</strong><small>all pickup items</small></div>
           @if (canViewPickupFinancials) {
             <div class="grand-total"><span>Grand Total</span><strong>{{ summary.grandTotal | currency:'INR':'symbol':'1.2-2' }}</strong></div>
           }
