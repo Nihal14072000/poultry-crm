@@ -817,6 +817,11 @@ export function summarizeTrip(input: CreateTripInput): TripSummary {
   const cullsWeight = pickups.reduce((sum, pickup) => sum + safeValue(pickup.culls.weight ?? null), 0);
   const feedWeight = pickups.reduce((sum, pickup) => sum + safeValue(pickup.feed.weight ?? null), 0);
   const totalWeight = broilerWeight + cullsWeight + feedWeight;
+  const drops = Array.isArray(input.vendorDeliveries) ? input.vendorDeliveries : [];
+  const dropBroilerWeight = drops.reduce((sum, stop) => sum + safeValue(stop.broilerWeight ?? stop.broilerQuantity), 0);
+  const dropCullsWeight = drops.reduce((sum, stop) => sum + safeValue(stop.cullsWeight ?? stop.cullsQuantity), 0);
+  const dropFeedWeight = drops.reduce((sum, stop) => sum + safeValue(stop.feedWeight ?? stop.feedQuantity ?? null), 0);
+  const dropTotalWeight = dropBroilerWeight + dropCullsWeight + dropFeedWeight;
   const birds = broiler + culls;
   const lineTotal = (weight: number, rate: number): number => {
     const amount = weight * rate;
@@ -838,6 +843,10 @@ export function summarizeTrip(input: CreateTripInput): TripSummary {
     feedWeight,
     birds: Number.isFinite(birds) ? birds : 0,
     totalWeight: Number.isFinite(totalWeight) ? totalWeight : 0,
+    dropBroilerWeight: Number.isFinite(dropBroilerWeight) ? dropBroilerWeight : 0,
+    dropCullsWeight: Number.isFinite(dropCullsWeight) ? dropCullsWeight : 0,
+    dropFeedWeight: Number.isFinite(dropFeedWeight) ? dropFeedWeight : 0,
+    dropTotalWeight: Number.isFinite(dropTotalWeight) ? dropTotalWeight : 0,
     grandTotal: Number.isFinite(grandTotal) ? grandTotal : 0
   };
 }

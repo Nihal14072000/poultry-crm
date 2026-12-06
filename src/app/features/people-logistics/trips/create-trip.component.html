@@ -216,7 +216,11 @@
           <div><span>Total Culls</span><strong>{{ summary.culls | number }}</strong><small>{{ summary.cullsWeight | number:'1.0-2' }} kg</small></div>
           <div><span>Total Birds</span><strong>{{ summary.birds | number }}</strong><small>broiler + culls</small></div>
           <div><span>Total Feed</span><strong>{{ summary.feed | number:'1.0-2' }}</strong><small>{{ summary.feedWeight | number:'1.0-2' }} kg · {{ feedUnit }}</small></div>
-          <div><span>Total Weight</span><strong>{{ summary.totalWeight | number:'1.0-2' }} kg</strong><small>all pickup items</small></div>
+          <div><span>Pickup · Total Weight</span><strong>{{ summary.totalWeight | number:'1.0-2' }} kg</strong><small>broiler + feed + culls</small></div>
+          <div><span>Drop · Broiler Weight</span><strong>{{ summary.dropBroilerWeight | number:'1.0-2' }} kg</strong></div>
+          <div><span>Drop · Feed Weight</span><strong>{{ summary.dropFeedWeight | number:'1.0-2' }} kg</strong></div>
+          <div><span>Drop · Culls Weight</span><strong>{{ summary.dropCullsWeight | number:'1.0-2' }} kg</strong></div>
+          <div><span>Drop · Total Weight</span><strong>{{ summary.dropTotalWeight | number:'1.0-2' }} kg</strong><small>broiler + feed + culls</small></div>
           @if (canViewPickupFinancials) {
             <div class="grand-total"><span>Grand Total</span><strong>{{ summary.grandTotal | currency:'INR':'symbol':'1.2-2' }}</strong></div>
           }

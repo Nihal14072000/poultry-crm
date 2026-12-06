@@ -386,7 +386,8 @@ export class CreateTripComponent implements OnInit {
       driverId: this.selectedDriverId,
       labourId: this.selectedLabourId,
       route: this.route,
-      vendorPickups: this.vendorPickups
+      vendorPickups: this.vendorPickups,
+      vendorDeliveries: this.deliveryStops
     });
   }
 
