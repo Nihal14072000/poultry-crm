@@ -76,9 +76,13 @@ export interface TripVendorPickup {
 export interface TripSummary {
   vendors: number;
   broiler: number;
+  broilerWeight: number;
   culls: number;
+  cullsWeight: number;
   feed: number;
+  feedWeight: number;
   birds: number;
+  totalWeight: number;
   grandTotal: number;
 }
 
