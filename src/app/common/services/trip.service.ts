@@ -480,7 +480,7 @@ export class TripService {
     await this.tripApi.updateTripStatus(tripId, 'In transit');
   }
 
-  async saveTripMortality(tripId: string, quantity: number, remarks: string, pendingSupplierPickupIds: string[] = [], pendingVendorDeliveryIds: string[] = [], mortalityId?: string): Promise<void> {
+  async saveTripMortality(tripId: string, quantity: number, remarks: string, pendingSupplierPickupIds: string[] = [], pendingVendorDeliveryIds: string[] = [], mortalityId?: string, imageFile?: File | null): Promise<void> {
     const data = await this.getDeliveryData(tripId, pendingSupplierPickupIds, pendingVendorDeliveryIds);
     if (String(data.trip['status']) === 'Completed') throw new Error('Completed trip records are read-only.');
     if (data.supplierPickups.some((pickup) => !data.supplierReceipts.some((receipt) => String(receipt['vendorId'] ?? '') === pickup.vendorId))) throw new Error('Record actual receipts for every supplier before entering mortality.');
@@ -495,7 +495,11 @@ export class TripService {
       .filter((record) => record !== existingRecord)
       .reduce((sum, record) => sum + Number(record['quantity'] ?? 0), 0);
     if (quantity > birdsLoaded - birdsDelivered - existingMortality) throw new Error('Mortality cannot exceed the remaining loaded bird quantity.');
-    await this.tripApi.saveMortality(tripId, quantity, remarks, mortalityId);
+    await this.tripApi.saveMortality(tripId, quantity, remarks, mortalityId, imageFile);
+  }
+
+  getMortalityImageBlob(mortalityId: string): Promise<Blob> {
+    return this.tripApi.getMortalityImageBlob(mortalityId);
   }
 
   async deleteTripMortality(tripId: string, mortalityId: string): Promise<void> {
