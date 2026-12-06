@@ -383,6 +383,26 @@ describe('TripService', () => {
     }, 'Sales Manager')).toBeRejectedWithError('Broiler quantity must be a non-negative whole number.');
   });
 
+  it('totals entered pickup weights separately from quantities', () => {
+    const summary = summarizeTrip({
+      ...input,
+      vendorPickups: [{
+        vendorId: 'suppliers-1',
+        broiler: { quantity: 12, weight: 24.5, rate: 100 },
+        culls: { quantity: 2, weight: 3.25, rate: 30 },
+        feed: { quantity: 10, weight: 50, rate: 20 }
+      }]
+    });
+
+    expect(summary.broiler).toBe(12);
+    expect(summary.broilerWeight).toBe(24.5);
+    expect(summary.culls).toBe(2);
+    expect(summary.cullsWeight).toBe(3.25);
+    expect(summary.feed).toBe(10);
+    expect(summary.feedWeight).toBe(50);
+    expect(summary.totalWeight).toBe(77.75);
+  });
+
   it('shows empty and invalid totals as finite non-negative values', () => {
     const summary = summarizeTrip({
       ...input,
