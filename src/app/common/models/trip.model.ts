@@ -83,6 +83,10 @@ export interface TripSummary {
   feedWeight: number;
   birds: number;
   totalWeight: number;
+  dropBroilerWeight: number;
+  dropCullsWeight: number;
+  dropFeedWeight: number;
+  dropTotalWeight: number;
   grandTotal: number;
 }
 
