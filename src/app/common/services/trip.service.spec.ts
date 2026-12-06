@@ -279,7 +279,7 @@ describe('TripService', () => {
 
   it('recalculates and persists pickup totals for multiple vendors', async () => {
     const summary = summarizeTrip(input);
-    expect(summary).toEqual({ vendors: 1, broiler: 12, culls: 2, feed: 10, birds: 14, grandTotal: 1460 });
+    expect(summary).toEqual({ vendors: 1, broiler: 12, broilerWeight: 0, culls: 2, cullsWeight: 0, feed: 10, feedWeight: 0, birds: 14, totalWeight: 0, grandTotal: 1460 });
 
     const multiVendorInput: CreateTripInput = {
       ...input,
@@ -294,7 +294,7 @@ describe('TripService', () => {
       ]
     };
     const multiSummary = summarizeTrip(multiVendorInput);
-    expect(multiSummary).toEqual({ vendors: 2, broiler: 20, culls: 3, feed: 15, birds: 23, grandTotal: 2475 });
+    expect(multiSummary).toEqual({ vendors: 2, broiler: 20, broilerWeight: 0, culls: 3, cullsWeight: 0, feed: 15, feedWeight: 0, birds: 23, totalWeight: 0, grandTotal: 2475 });
 
     const created = await service.createTrip(multiVendorInput, 'Sales Manager');
 
