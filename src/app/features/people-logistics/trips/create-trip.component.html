@@ -114,28 +114,34 @@
             </div>
             <div class="pickup-table-wrap">
               <table class="pickup-table">
-                <thead><tr><th>ITEM</th><th>QUANTITY</th><th>WEIGHT (KG)</th><th>RATE (₹ / KG)</th><th>TOTAL (₹)</th></tr></thead>
+                <thead><tr><th>ITEM</th><th>QUANTITY</th><th>WEIGHT (KG)</th>@if (canViewPickupFinancials) { <th>RATE (₹ / KG)</th><th>TOTAL (₹)</th> }</tr></thead>
                 <tbody>
                   <tr>
                     <th scope="row"><span class="item-icon broiler" aria-hidden="true">B</span>Broiler <small>birds</small></th>
                     <td><input [name]="'broiler-quantity-' + vendorPickup.key" type="number" min="0" step="1" inputmode="numeric" [attr.aria-label]="'Vendor ' + (index + 1) + ' broiler quantity'" [(ngModel)]="vendorPickup.broiler.quantity">@if (quantityError(vendorPickup, 'broiler')) { <small class="field-error">{{ quantityError(vendorPickup, 'broiler') }}</small> }</td>
                     <td><input [name]="'broiler-weight-' + vendorPickup.key" type="number" min="0" step="0.01" inputmode="decimal" [attr.aria-label]="'Vendor ' + (index + 1) + ' broiler weight in kilograms'" [(ngModel)]="vendorPickup.broiler.weight">@if (weightError(vendorPickup, 'broiler')) { <small class="field-error">{{ weightError(vendorPickup, 'broiler') }}</small> }</td>
-                    <td><input [name]="'broiler-rate-' + vendorPickup.key" type="number" min="0" step="0.01" inputmode="decimal" [attr.aria-label]="'Vendor ' + (index + 1) + ' broiler rate in rupees per kilogram'" [(ngModel)]="vendorPickup.broiler.rate">@if (rateError(vendorPickup, 'broiler')) { <small class="field-error">{{ rateError(vendorPickup, 'broiler') }}</small> }</td>
-                    <td class="calculated">{{ lineTotal(vendorPickup, 'broiler') | currency:'INR':'symbol':'1.2-2' }}</td>
+                    @if (canViewPickupFinancials) {
+                      <td><input [name]="'broiler-rate-' + vendorPickup.key" type="number" min="0" step="0.01" inputmode="decimal" [attr.aria-label]="'Vendor ' + (index + 1) + ' broiler rate in rupees per kilogram'" [(ngModel)]="vendorPickup.broiler.rate">@if (rateError(vendorPickup, 'broiler')) { <small class="field-error">{{ rateError(vendorPickup, 'broiler') }}</small> }</td>
+                      <td class="calculated">{{ lineTotal(vendorPickup, 'broiler') | currency:'INR':'symbol':'1.2-2' }}</td>
+                    }
                   </tr>
                   <tr>
                     <th scope="row"><span class="item-icon culls" aria-hidden="true">C</span>Culls <small>birds</small></th>
                     <td><input [name]="'culls-quantity-' + vendorPickup.key" type="number" min="0" step="1" inputmode="numeric" [attr.aria-label]="'Vendor ' + (index + 1) + ' culls quantity'" [(ngModel)]="vendorPickup.culls.quantity">@if (quantityError(vendorPickup, 'culls')) { <small class="field-error">{{ quantityError(vendorPickup, 'culls') }}</small> }</td>
                     <td><input [name]="'culls-weight-' + vendorPickup.key" type="number" min="0" step="0.01" inputmode="decimal" [attr.aria-label]="'Vendor ' + (index + 1) + ' culls weight in kilograms'" [(ngModel)]="vendorPickup.culls.weight">@if (weightError(vendorPickup, 'culls')) { <small class="field-error">{{ weightError(vendorPickup, 'culls') }}</small> }</td>
-                    <td><input [name]="'culls-rate-' + vendorPickup.key" type="number" min="0" step="0.01" inputmode="decimal" [attr.aria-label]="'Vendor ' + (index + 1) + ' culls rate in rupees per kilogram'" [(ngModel)]="vendorPickup.culls.rate">@if (rateError(vendorPickup, 'culls')) { <small class="field-error">{{ rateError(vendorPickup, 'culls') }}</small> }</td>
-                    <td class="calculated">{{ lineTotal(vendorPickup, 'culls') | currency:'INR':'symbol':'1.2-2' }}</td>
+                    @if (canViewPickupFinancials) {
+                      <td><input [name]="'culls-rate-' + vendorPickup.key" type="number" min="0" step="0.01" inputmode="decimal" [attr.aria-label]="'Vendor ' + (index + 1) + ' culls rate in rupees per kilogram'" [(ngModel)]="vendorPickup.culls.rate">@if (rateError(vendorPickup, 'culls')) { <small class="field-error">{{ rateError(vendorPickup, 'culls') }}</small> }</td>
+                      <td class="calculated">{{ lineTotal(vendorPickup, 'culls') | currency:'INR':'symbol':'1.2-2' }}</td>
+                    }
                   </tr>
                   <tr>
                     <th scope="row"><span class="item-icon feed" aria-hidden="true">F</span>Feed <small>{{ feedUnit || 'unit unavailable' }}</small></th>
                     <td><input [name]="'feed-quantity-' + vendorPickup.key" type="number" min="0" step="0.01" inputmode="decimal" [attr.aria-label]="'Vendor ' + (index + 1) + ' feed quantity'" [(ngModel)]="vendorPickup.feed.quantity">@if (quantityError(vendorPickup, 'feed')) { <small class="field-error">{{ quantityError(vendorPickup, 'feed') }}</small> }</td>
                     <td><input [name]="'feed-weight-' + vendorPickup.key" type="number" min="0" step="0.01" inputmode="decimal" [attr.aria-label]="'Vendor ' + (index + 1) + ' feed weight in kilograms'" [(ngModel)]="vendorPickup.feed.weight">@if (weightError(vendorPickup, 'feed')) { <small class="field-error">{{ weightError(vendorPickup, 'feed') }}</small> }</td>
-                    <td><input [name]="'feed-rate-' + vendorPickup.key" type="number" min="0" step="0.01" inputmode="decimal" [attr.aria-label]="'Vendor ' + (index + 1) + ' feed rate in rupees per kilogram'" [(ngModel)]="vendorPickup.feed.rate">@if (rateError(vendorPickup, 'feed')) { <small class="field-error">{{ rateError(vendorPickup, 'feed') }}</small> }</td>
-                    <td class="calculated">{{ lineTotal(vendorPickup, 'feed') | currency:'INR':'symbol':'1.2-2' }}</td>
+                    @if (canViewPickupFinancials) {
+                      <td><input [name]="'feed-rate-' + vendorPickup.key" type="number" min="0" step="0.01" inputmode="decimal" [attr.aria-label]="'Vendor ' + (index + 1) + ' feed rate in rupees per kilogram'" [(ngModel)]="vendorPickup.feed.rate">@if (rateError(vendorPickup, 'feed')) { <small class="field-error">{{ rateError(vendorPickup, 'feed') }}</small> }</td>
+                      <td class="calculated">{{ lineTotal(vendorPickup, 'feed') | currency:'INR':'symbol':'1.2-2' }}</td>
+                    }
                   </tr>
                 </tbody>
               </table>
@@ -158,30 +164,38 @@
             @if (selectedDeliveryVendor(stop); as destination) { <p class="field-hint destination-meta">{{ destination['address'] }} · {{ destination['contact'] || 'No contact' }} {{ destination['phone'] || '' }}</p> }
             <div class="pickup-table-wrap">
               <table class="pickup-table delivery-plan-table">
-                <thead><tr><th>ITEM</th><th>PLANNED QUANTITY</th><th>WEIGHT (KG)</th><th>RATE (₹ / KG)</th><th>TOTAL (₹)</th></tr></thead>
+                <thead><tr><th>ITEM</th><th>PLANNED QUANTITY</th><th>WEIGHT (KG)</th>@if (canViewDestinationRates) { <th>RATE (₹ / KG)</th><th>TOTAL (₹)</th> }</tr></thead>
                 <tbody>
                   <tr>
                     <th scope="row"><span class="item-icon broiler" aria-hidden="true">B</span>Broiler <small>birds</small></th>
                     <td><input [name]="'delivery-broiler-' + stop.key" type="number" min="0" step="1" inputmode="numeric" [attr.aria-label]="'Vendor Destination ' + (index + 1) + ' planned broiler birds'" [(ngModel)]="stop.broilerQuantity"></td>
                     <td><input [name]="'delivery-broiler-weight-' + stop.key" type="number" min="0" step="0.01" inputmode="decimal" [attr.aria-label]="'Vendor Destination ' + (index + 1) + ' planned broiler weight in kilograms'" [(ngModel)]="stop.broilerWeight"></td>
-                    <td><input [name]="'delivery-broiler-rate-' + stop.key" type="number" min="0" step="0.01" inputmode="decimal" [attr.aria-label]="'Vendor Destination ' + (index + 1) + ' broiler rate in rupees per kilogram'" [(ngModel)]="stop.broilerRate"></td>
-                    <td class="calculated">{{ deliveryLineTotal(stop, 'broiler') | currency:'INR':'symbol':'1.2-2' }}</td>
+                    @if (canViewDestinationRates) {
+                      <td><input [name]="'delivery-broiler-rate-' + stop.key" type="number" min="0" step="0.01" inputmode="decimal" [attr.aria-label]="'Vendor Destination ' + (index + 1) + ' broiler rate in rupees per kilogram'" [(ngModel)]="stop.broilerRate"></td>
+                      <td class="calculated">{{ deliveryLineTotal(stop, 'broiler') | currency:'INR':'symbol':'1.2-2' }}</td>
+                    }
                   </tr>
                   <tr>
                     <th scope="row"><span class="item-icon culls" aria-hidden="true">C</span>Culls <small>birds</small></th>
                     <td><input [name]="'delivery-culls-' + stop.key" type="number" min="0" step="1" inputmode="numeric" [attr.aria-label]="'Vendor Destination ' + (index + 1) + ' planned cull birds'" [(ngModel)]="stop.cullsQuantity"></td>
                     <td><input [name]="'delivery-culls-weight-' + stop.key" type="number" min="0" step="0.01" inputmode="decimal" [attr.aria-label]="'Vendor Destination ' + (index + 1) + ' planned cull weight in kilograms'" [(ngModel)]="stop.cullsWeight"></td>
-                    <td><input [name]="'delivery-culls-rate-' + stop.key" type="number" min="0" step="0.01" inputmode="decimal" [attr.aria-label]="'Vendor Destination ' + (index + 1) + ' cull rate in rupees per kilogram'" [(ngModel)]="stop.cullsRate"></td>
-                    <td class="calculated">{{ deliveryLineTotal(stop, 'culls') | currency:'INR':'symbol':'1.2-2' }}</td>
+                    @if (canViewDestinationRates) {
+                      <td><input [name]="'delivery-culls-rate-' + stop.key" type="number" min="0" step="0.01" inputmode="decimal" [attr.aria-label]="'Vendor Destination ' + (index + 1) + ' cull rate in rupees per kilogram'" [(ngModel)]="stop.cullsRate"></td>
+                      <td class="calculated">{{ deliveryLineTotal(stop, 'culls') | currency:'INR':'symbol':'1.2-2' }}</td>
+                    }
                   </tr>
                   <tr>
                     <th scope="row"><span class="item-icon feed" aria-hidden="true">F</span>Feed <small>{{ feedUnit }}</small></th>
                     <td><input [name]="'delivery-feed-' + stop.key" type="number" min="0" step="0.01" inputmode="decimal" [attr.aria-label]="'Vendor Destination ' + (index + 1) + ' planned feed quantity in ' + feedUnit" [(ngModel)]="stop.feedQuantity"></td>
                     <td><input [name]="'delivery-feed-weight-' + stop.key" type="number" min="0" step="0.01" inputmode="decimal" [attr.aria-label]="'Vendor Destination ' + (index + 1) + ' planned feed weight in kilograms'" [(ngModel)]="stop.feedWeight"></td>
-                    <td><input [name]="'delivery-feed-rate-' + stop.key" type="number" min="0" step="0.01" inputmode="decimal" [attr.aria-label]="'Vendor Destination ' + (index + 1) + ' feed rate in rupees per kilogram'" [(ngModel)]="stop.feedRate"></td>
-                    <td class="calculated">{{ deliveryLineTotal(stop, 'feed') | currency:'INR':'symbol':'1.2-2' }}</td>
+                    @if (canViewDestinationRates) {
+                      <td><input [name]="'delivery-feed-rate-' + stop.key" type="number" min="0" step="0.01" inputmode="decimal" [attr.aria-label]="'Vendor Destination ' + (index + 1) + ' feed rate in rupees per kilogram'" [(ngModel)]="stop.feedRate"></td>
+                      <td class="calculated">{{ deliveryLineTotal(stop, 'feed') | currency:'INR':'symbol':'1.2-2' }}</td>
+                    }
                   </tr>
-                  <tr class="delivery-total-row"><th colspan="4" scope="row">Planned vendor total</th><td class="calculated">{{ deliveryStopTotal(stop) | currency:'INR':'symbol':'1.2-2' }}</td></tr>
+                  @if (canViewDestinationRates) {
+                    <tr class="delivery-total-row"><th colspan="4" scope="row">Planned vendor total</th><td class="calculated">{{ deliveryStopTotal(stop) | currency:'INR':'symbol':'1.2-2' }}</td></tr>
+                  }
                 </tbody>
               </table>
             </div>
@@ -202,8 +216,12 @@
           <div><span>Total Culls</span><strong>{{ summary.culls | number }}</strong><small>birds</small></div>
           <div><span>Total Birds</span><strong>{{ summary.birds | number }}</strong><small>broiler + culls</small></div>
           <div><span>Total Feed</span><strong>{{ summary.feed | number:'1.0-2' }}</strong><small>{{ feedUnit }}</small></div>
-          <div class="grand-total"><span>Grand Total</span><strong>{{ summary.grandTotal | currency:'INR':'symbol':'1.2-2' }}</strong></div>
-          <div class="delivery-grand-total"><span>Planned Vendor Sales</span><strong>{{ deliveryGrandTotal | currency:'INR':'symbol':'1.2-2' }}</strong><small>planned destinations</small></div>
+          @if (canViewPickupFinancials) {
+            <div class="grand-total"><span>Grand Total</span><strong>{{ summary.grandTotal | currency:'INR':'symbol':'1.2-2' }}</strong></div>
+          }
+          @if (canViewDestinationRates) {
+            <div class="delivery-grand-total"><span>Planned Vendor Sales</span><strong>{{ deliveryGrandTotal | currency:'INR':'symbol':'1.2-2' }}</strong><small>planned destinations</small></div>
+          }
         </div>
         <p class="summary-note">Bird counts and feed weight are shown separately because they use different units.</p>
       </section>

@@ -16,9 +16,9 @@ import { ToastService } from '../../../common/services/toast.service';
 
 interface SupplierReceiptForm {
   vendorId: string; vendorName: string;
-  broiler: number | null; broilerWeight: number | null;
-  culls: number | null; cullsWeight: number | null;
-  feed: number | null; feedWeight: number | null; reason: string;
+  broiler: number | null; broilerWeight: number | null; broilerRate: number | null;
+  culls: number | null; cullsWeight: number | null; cullsRate: number | null;
+  feed: number | null; feedWeight: number | null; feedRate: number | null; reason: string;
 }
 
 @Component({
@@ -132,10 +132,13 @@ export class TripDeliveriesComponent implements OnInit {
             vendorId: pickup.vendorId, vendorName: pickup.vendorName,
             broiler: receipt ? this.number(receipt['broilerQuantity']) : 0,
             broilerWeight: receipt ? this.number(receipt['broilerWeight']) : 0,
+            broilerRate: receipt ? this.number(receipt['broilerRate']) : this.number(pickup.broiler.rate),
             culls: receipt ? this.number(receipt['cullsQuantity']) : 0,
             cullsWeight: receipt ? this.number(receipt['cullsWeight']) : 0,
+            cullsRate: receipt ? this.number(receipt['cullsRate']) : this.number(pickup.culls.rate),
             feed: receipt ? this.number(receipt['feedQuantity']) : 0,
             feedWeight: receipt ? this.number(receipt['feedWeight']) : 0,
+            feedRate: receipt ? this.number(receipt['feedRate']) : this.number(pickup.feed.rate),
             reason: String(receipt?.['reason'] ?? '')
           };
         });
@@ -296,8 +299,17 @@ export class TripDeliveriesComponent implements OnInit {
       this.error = e instanceof Error ? e.message : 'Vendor stop could not be added.';
     } finally { this.saving = false; }
   }
+  get canViewPickupFinancials(): boolean {
+    return !['Booker', 'Supervisor'].includes(this.auth.currentUser?.role ?? '');
+  }
+  get canViewDestinationRates(): boolean {
+    return ['Organization Admin', 'Booker'].includes(this.auth.currentUser?.role ?? '');
+  }
+  get canEditActualRates(): boolean {
+    return this.auth.currentUser?.role === 'Organization Admin';
+  }
   get canEditActualDelivery(): boolean {
-    return this.auth.currentUser?.role === 'Organization Admin' && this.canUpdateTrip;
+    return ['Organization Admin', 'Booker'].includes(this.auth.currentUser?.role ?? '') && this.canUpdateTrip;
   }
   get canEditSupplierPickup(): boolean {
     if (String(this.trip?.['status'] ?? '') !== 'Completed') return true;
@@ -569,7 +581,8 @@ export class TripDeliveriesComponent implements OnInit {
   supplierReceipt(vendorId: string): TripRecord | undefined { return this.supplierReceipts.find((receipt) => String(receipt['vendorId'] ?? '') === vendorId); }
   supplierActualSummary(vendorId: string, kind: 'broiler' | 'culls' | 'feed'): string {
     const receipt = this.supplierReceipt(vendorId);
-    return `${this.number(receipt?.[`${kind}Quantity`])} · ${this.number(receipt?.[`${kind}Weight`])} kg · ₹${this.number(receipt?.[`${kind}Total`]).toFixed(2)}`;
+    const base = `${this.number(receipt?.[`${kind}Quantity`])} · ${this.number(receipt?.[`${kind}Weight`])} kg`;
+    return this.canViewPickupFinancials ? `${base} · ₹${this.number(receipt?.[`${kind}Total`]).toFixed(2)}` : base;
   }
   toggleSupplierReceiptForm(form: SupplierReceiptForm): void {
     if (!this.canEditSupplierPickup || this.saving) return;
@@ -619,9 +632,12 @@ export class TripDeliveriesComponent implements OnInit {
   }
   supplierReceiptEntryCost(form: SupplierReceiptForm): number {
     const planned = this.plannedSupplier(form.vendorId);
-    return this.number(form.broilerWeight) * this.number(planned?.broiler.rate) +
-      this.number(form.cullsWeight) * this.number(planned?.culls.rate) +
-      this.number(form.feedWeight) * this.number(planned?.feed.rate);
+    const broilerRate = this.canEditActualRates ? this.number(form.broilerRate) : this.number(planned?.broiler.rate);
+    const cullsRate = this.canEditActualRates ? this.number(form.cullsRate) : this.number(planned?.culls.rate);
+    const feedRate = this.canEditActualRates ? this.number(form.feedRate) : this.number(planned?.feed.rate);
+    return this.number(form.broilerWeight) * broilerRate +
+      this.number(form.cullsWeight) * cullsRate +
+      this.number(form.feedWeight) * feedRate;
   }
   completedSupplierPickups(): number { return this.supplierReceiptForms.filter((form) => !!this.supplierReceipt(form.vendorId)).length; }
   recordedDestinations(): number {
@@ -860,7 +876,13 @@ export class TripDeliveriesComponent implements OnInit {
       const pickupId = await this.service.saveSupplierPickup(tripId, form.vendorId, {
         broiler: Number(form.broiler ?? 0), broilerWeight: Number(form.broilerWeight ?? 0),
         culls: Number(form.culls ?? 0), cullsWeight: Number(form.cullsWeight ?? 0),
-        feed: Number(form.feed ?? 0), feedWeight: Number(form.feedWeight ?? 0), reason: form.reason
+        feed: Number(form.feed ?? 0), feedWeight: Number(form.feedWeight ?? 0),
+        ...(this.canEditActualRates ? {
+          broilerRate: Number(form.broilerRate ?? 0),
+          cullsRate: Number(form.cullsRate ?? 0),
+          feedRate: Number(form.feedRate ?? 0)
+        } : {}),
+        reason: form.reason
       }, this.pendingPickupIds());
       this.pendingSupplierPickupIds[form.vendorId] = pickupId;
       this.persistPendingSupplierPickups(tripId);

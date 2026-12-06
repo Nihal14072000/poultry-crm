@@ -373,7 +373,7 @@ export class TripApiService {
       .filter((pickupId) => !linkedPickupIds.has(pickupId)))];
     const pendingPickups = await Promise.all(pendingPickupIds.map((pickupId) =>
       firstValueFrom(this.http.get<ApiSupplierPickup>(
-        `${this.baseUrl}/supplier-pickups/${pickupId}/retrieve`
+        `${this.baseUrl}/supplier-pickups/${pickupId}/retrieve?tripId=${tripId}`
       )).catch((error) => {
         console.warn(`Unable to load pending supplier pickup ${pickupId} for trip ${tripId}.`, error);
         return null;

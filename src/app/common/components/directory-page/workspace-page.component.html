@@ -107,6 +107,7 @@
                   <ng-option value="SUPERVISOR">Supervisor</ng-option>
                   <ng-option value="ACCOUNTANT">Accountant</ng-option>
                   <ng-option value="LABOUR">Labour</ng-option>
+                  <ng-option value="BOOKER">Booker</ng-option>
                 </ng-select>
               } @else {
                 <input [type]="fieldInputType(column.key)" [attr.min]="minimumValue(column.key)" [attr.max]="percentageMax(column.key)" [attr.maxlength]="maxFieldLength(column.key)" [attr.required]="!['notes', 'note', 'comments', 'remark', 'email', 'assignedTo'].includes(column.key) ? true : null" [attr.list]="editorMode === 'create' && suggestionsFor(column.key).length ? suggestionsId(column.key) : null" [(ngModel)]="editorRecord[column.key]" [ngModelOptions]="{standalone: true}" [placeholder]="'Enter ' + column.label.toLowerCase()" [attr.aria-invalid]="showFieldError(column.key)" [attr.aria-describedby]="showFieldError(column.key) ? 'field-error-' + column.key : null">

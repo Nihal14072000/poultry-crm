@@ -151,6 +151,14 @@ export const roleVisibility: Record<string, RoleVisibility> = {
     resources: ['deliveries'],
     actions: { update: ['deliveries'], transition: ['deliveries'] }
   },
+  Booker: {
+    resources: ['trips', 'deliveries', 'vehicles', 'payments', 'expenses', 'employees', 'suppliers', 'vendor-destinations'],
+    actions: {
+      create: ['trips', 'payments', 'expenses', 'suppliers', 'vendor-destinations'],
+      update: ['trips', 'deliveries', 'payments', 'expenses'],
+      transition: ['trips', 'deliveries']
+    }
+  },
   'CRM / Customer Service Agent': {
     resources: ['dashboard', 'customers', 'leads', 'opportunities', 'follow-ups', 'complaints', 'documents', 'notifications'],
     actions: {
@@ -175,13 +183,14 @@ export const roleVisibility: Record<string, RoleVisibility> = {
   Authenticated: { resources: allScreens, actions: { create: ['employees'] } },
 };
 
-export const recordScopeBypassRoles = ['Organization Admin', 'Owner', 'Super Admin'];
+export const recordScopeBypassRoles = ['Organization Admin', 'Owner', 'Super Admin', 'Booker'];
 
 const employeeRoles: Record<string, string> = {
   DRIVER: 'Driver',
   SUPERVISOR: 'Supervisor',
   ACCOUNTANT: 'Accountant',
-  LABOUR: 'Labour'
+  LABOUR: 'Labour',
+  BOOKER: 'Booker'
 };
 
 export function resolveAccountRole(role: string): string {
