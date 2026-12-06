@@ -87,6 +87,9 @@ export class TripDeliveriesComponent implements OnInit {
   reason = '';
   mortalityQuantity = 0;
   mortalityRemarks = '';
+  mortalityImageFile: File | null = null;
+  mortalityImagePreviewUrl = '';
+  activeMortalityImageUrl = '';
   showMortalityForm = false;
   editingMortalityId = '';
   paymentType: PaymentType = 'BUYER_RECEIPT';
@@ -480,7 +483,46 @@ export class TripDeliveriesComponent implements OnInit {
     this.editingMortalityId = '';
     this.mortalityQuantity = 0;
     this.mortalityRemarks = '';
+    this.mortalityImageFile = null;
+    if (this.mortalityImagePreviewUrl) {
+      URL.revokeObjectURL(this.mortalityImagePreviewUrl);
+      this.mortalityImagePreviewUrl = '';
+    }
     this.showMortalityForm = false;
+  }
+
+  onMortalityImageSelected(event: Event): void {
+    const input = event.target as HTMLInputElement | null;
+    const file = input?.files?.[0] ?? null;
+    if (this.mortalityImagePreviewUrl) {
+      URL.revokeObjectURL(this.mortalityImagePreviewUrl);
+      this.mortalityImagePreviewUrl = '';
+    }
+    this.mortalityImageFile = file;
+    if (file) {
+      this.mortalityImagePreviewUrl = URL.createObjectURL(file);
+    }
+  }
+
+  async openMortalityImage(record: TripRecord): Promise<void> {
+    const mortalityId = this.id(record);
+    if (!mortalityId) return;
+    try {
+      const blob = await this.service.getMortalityImageBlob(mortalityId);
+      if (this.activeMortalityImageUrl) {
+        URL.revokeObjectURL(this.activeMortalityImageUrl);
+      }
+      this.activeMortalityImageUrl = URL.createObjectURL(blob);
+    } catch (e) {
+      this.toast.error(e instanceof Error ? e.message : 'Mortality image could not be loaded.');
+    }
+  }
+
+  closeMortalityImageModal(): void {
+    if (this.activeMortalityImageUrl) {
+      URL.revokeObjectURL(this.activeMortalityImageUrl);
+      this.activeMortalityImageUrl = '';
+    }
   }
   changePaymentType(): void { this.paymentPartyId = ''; }
   entrySales(): number {
@@ -791,7 +833,7 @@ export class TripDeliveriesComponent implements OnInit {
     this.saving = true; this.error = '';
     try {
       const editing = !!this.editingMortalityId;
-      await this.service.saveTripMortality(this.id(this.trip), Number(this.mortalityQuantity), this.mortalityRemarks, this.pendingPickupIds(), this.pendingDeliveryIds(), this.editingMortalityId || undefined);
+      await this.service.saveTripMortality(this.id(this.trip), Number(this.mortalityQuantity), this.mortalityRemarks, this.pendingPickupIds(), this.pendingDeliveryIds(), this.editingMortalityId || undefined, this.mortalityImageFile);
       this.cancelMortalityEdit();
       this.toast.success(editing ? 'Trip mortality record updated successfully.' : 'Trip mortality record saved successfully.');
       await this.load();
