@@ -343,7 +343,7 @@ export class TripService {
     await this.tripApi.updateTripStatus(tripId, 'Pending reconciliation');
   }
 
-  async saveSupplierPickup(tripId: string, vendorId: string, input: { broiler: number; broilerWeight: number; culls: number; cullsWeight: number; feed: number; feedWeight: number; reason: string }, pendingSupplierPickupIds: string[] = []): Promise<string> {
+  async saveSupplierPickup(tripId: string, vendorId: string, input: { broiler: number; broilerWeight: number; broilerRate?: number; culls: number; cullsWeight: number; cullsRate?: number; feed: number; feedWeight: number; feedRate?: number; reason: string }, pendingSupplierPickupIds: string[] = []): Promise<string> {
     const data = await this.getDeliveryData(tripId, pendingSupplierPickupIds);
     const planned = data.supplierPickups.find((pickup) => pickup.vendorId === vendorId);
     if (!planned) throw new Error('This supplier is not assigned to the trip.');
@@ -357,9 +357,13 @@ export class TripService {
       throw new Error('Only Organization Admins or Supervisors can edit existing supplier pickups on a completed trip.');
     }
     const feedUnit = String(data.trip['feedUnit'] ?? '');
-    const actual = this.validatePickup({ vendorId, broiler: { quantity: input.broiler, weight: input.broilerWeight, rate: planned.broiler.rate },
-      culls: { quantity: input.culls, weight: input.cullsWeight, rate: planned.culls.rate },
-      feed: { quantity: input.feed, weight: input.feedWeight, rate: planned.feed.rate } }, feedUnit, planned.vendorName);
+    const isAdmin = this.auth.currentUser?.role === 'Organization Admin';
+    const actual = this.validatePickup({
+      vendorId,
+      broiler: { quantity: input.broiler, weight: input.broilerWeight, rate: isAdmin && input.broilerRate != null ? input.broilerRate : planned.broiler.rate },
+      culls: { quantity: input.culls, weight: input.cullsWeight, rate: isAdmin && input.cullsRate != null ? input.cullsRate : planned.culls.rate },
+      feed: { quantity: input.feed, weight: input.feedWeight, rate: isAdmin && input.feedRate != null ? input.feedRate : planned.feed.rate }
+    }, feedUnit, planned.vendorName);
     const pickupId = await this.tripApi.saveSupplierPickup(tripId, vendorId, {
       broiler: actual.broiler.quantity, broilerWeight: actual.broiler.weight, broilerRate: actual.broiler.rate,
       culls: actual.culls.quantity, cullsWeight: actual.culls.weight, cullsRate: actual.culls.rate,
@@ -408,9 +412,10 @@ export class TripService {
       const deliveredTotal = cumulativeBroiler + cumulativeCulls;
       if (deliveredTotal < plannedTotal && !input.reason.trim()) throw new Error('Add a reason for the remaining delivery balance.');
     }
-    const broilerRate = input.broilerRate ?? Number(destination['broilerRate'] ?? 0);
-    const cullsRate = input.cullsRate ?? Number(destination['cullsRate'] ?? 0);
-    const feedRate = input.feedRate ?? Number(destination['feedRate'] ?? 0);
+    const isAdmin = this.auth.currentUser?.role === 'Organization Admin';
+    const broilerRate = isAdmin && input.broilerRate != null ? input.broilerRate : Number(destination['broilerRate'] ?? 0);
+    const cullsRate = isAdmin && input.cullsRate != null ? input.cullsRate : Number(destination['cullsRate'] ?? 0);
+    const feedRate = isAdmin && input.feedRate != null ? input.feedRate : Number(destination['feedRate'] ?? 0);
     const deliveryId = await this.tripApi.saveVendorDelivery(tripId, vendorDestinationId, {
       broiler: input.broiler, broilerWeight, broilerRate,
       culls: input.culls, cullsWeight, cullsRate,

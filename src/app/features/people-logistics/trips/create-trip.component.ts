@@ -354,6 +354,14 @@ export class CreateTripComponent implements OnInit {
     return '';
   }
 
+  get canViewPickupFinancials(): boolean {
+    return !['Booker', 'Supervisor'].includes(this.auth.currentUser?.role ?? '');
+  }
+
+  get canViewDestinationRates(): boolean {
+    return ['Organization Admin', 'Booker'].includes(this.auth.currentUser?.role ?? '');
+  }
+
   get canSave(): boolean {
     return this.rolePermissions.can('trips', this.editTripId ? 'update' : 'create');
   }
