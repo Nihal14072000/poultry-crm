@@ -12,36 +12,38 @@
       </div>
     </header>
 
-    <section class="metric-grid" aria-label="People and logistics summary">
-      @if (canSeeEmployees) {
-        <article class="metric-card">
-          <span class="metric-label">TEAM MEMBERS</span>
-          <a class="metric-count" routerLink="/people-logistics/employees"><strong>{{ employees.length }}</strong></a>
-          <small>{{ activeEmployees }} active</small>
-        </article>
-      }
-      @if (canSeeTrips) {
-        <article class="metric-card">
-          <span class="metric-label">TRIPS</span>
-          <a class="metric-count" routerLink="/people-logistics/trips"><strong>{{ trips.length }}</strong></a>
-          <small>{{ activeTrips }} active</small>
-        </article>
-      }
-      @if (canSeeSellingParties) {
-        <article class="metric-card">
-          <span class="metric-label">SELLING PARTY DUES</span>
-          <button type="button" class="metric-count metric-scroll" (click)="scrollToSection('selling-party-dues')"><strong>{{ totalSellingPartyDues | currency:'INR':'symbol':'1.0-2' }}</strong></button>
-          <small>{{ sellingPartiesWithDues.length }} parties due</small>
-        </article>
-      }
-      @if (canSeeBuyingParties) {
-        <article class="metric-card">
-          <span class="metric-label">BUYING PARTY CLEARANCE</span>
-          <button type="button" class="metric-count metric-scroll" (click)="scrollToSection('buying-party-clearance')"><strong>{{ totalBuyingPartyClearance | currency:'INR':'symbol':'1.0-2' }}</strong></button>
-          <small>{{ buyingPartiesToClear.length }} parties payable</small>
-        </article>
-      }
-    </section>
+    @if (canSeeEmployees || canSeeTrips || canSeeSellingPartyDuesCard || canSeeBuyingParties) {
+      <section class="metric-grid" aria-label="People and logistics summary">
+        @if (canSeeEmployees) {
+          <article class="metric-card">
+            <span class="metric-label">TEAM MEMBERS</span>
+            <a class="metric-count" routerLink="/people-logistics/employees"><strong>{{ employees.length }}</strong></a>
+            <small>{{ activeEmployees }} active</small>
+          </article>
+        }
+        @if (canSeeTrips) {
+          <article class="metric-card">
+            <span class="metric-label">TRIPS</span>
+            <a class="metric-count" routerLink="/people-logistics/trips"><strong>{{ trips.length }}</strong></a>
+            <small>{{ activeTrips }} active</small>
+          </article>
+        }
+        @if (canSeeSellingPartyDuesCard) {
+          <article class="metric-card">
+            <span class="metric-label">SELLING PARTY DUES</span>
+            <button type="button" class="metric-count metric-scroll" (click)="scrollToSection('selling-party-dues')"><strong>{{ totalSellingPartyDues | currency:'INR':'symbol':'1.0-2' }}</strong></button>
+            <small>{{ sellingPartiesWithDues.length }} parties due</small>
+          </article>
+        }
+        @if (canSeeBuyingParties) {
+          <article class="metric-card">
+            <span class="metric-label">BUYING PARTY CLEARANCE</span>
+            <button type="button" class="metric-count metric-scroll" (click)="scrollToSection('buying-party-clearance')"><strong>{{ totalBuyingPartyClearance | currency:'INR':'symbol':'1.0-2' }}</strong></button>
+            <small>{{ buyingPartiesToClear.length }} parties payable</small>
+          </article>
+        }
+      </section>
+    }
 
     <section class="data-grid">
       @if (canSeeTrips) {
@@ -92,7 +94,9 @@
         <article class="panel party-panel" id="selling-party-dues">
           <header class="panel-heading">
             <div><h2>Selling parties with dues</h2><p>{{ sellingPartiesWithDues.length }} parties with positive due</p></div>
-            <a routerLink="/people-logistics/selling-parties">View all <span>→</span></a>
+            @if (canOpenSellingPartyDirectory) {
+              <a routerLink="/people-logistics/selling-parties">View all <span>→</span></a>
+            }
           </header>
           @if (sellingPartiesWithDues.length) {
             <div class="table-wrap">
@@ -101,7 +105,13 @@
                 <tbody>
                   @for (party of pagedSellingParties; track party.id) {
                     <tr>
-                      <td><a class="party-link" [routerLink]="['/people-logistics/selling-parties', party.id]"><strong>{{ party.name || '—' }}</strong></a></td>
+                      <td>
+                        @if (canOpenSellingPartyDirectory) {
+                          <a class="party-link" [routerLink]="['/people-logistics/selling-parties', party.id]"><strong>{{ party.name || '—' }}</strong></a>
+                        } @else {
+                          <strong>{{ party.name || '—' }}</strong>
+                        }
+                      </td>
                       <td><strong>{{ party.due | currency:'INR':'symbol':'1.0-2' }}</strong></td>
                     </tr>
                   }
