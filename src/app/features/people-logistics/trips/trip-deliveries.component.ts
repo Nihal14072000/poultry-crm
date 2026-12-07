@@ -305,6 +305,12 @@ export class TripDeliveriesComponent implements OnInit {
   get canViewPickupFinancials(): boolean {
     return !['Booker', 'Supervisor'].includes(this.auth.currentUser?.role ?? '');
   }
+  get canViewHeaderSales(): boolean {
+    return ['Organization Admin', 'Supervisor'].includes(this.auth.currentUser?.role ?? '');
+  }
+  get canViewActualSales(): boolean {
+    return ['Organization Admin', 'Booker', 'Supervisor'].includes(this.auth.currentUser?.role ?? '');
+  }
   get canViewDestinationRates(): boolean {
     return ['Organization Admin', 'Booker'].includes(this.auth.currentUser?.role ?? '');
   }
@@ -312,6 +318,13 @@ export class TripDeliveriesComponent implements OnInit {
     return this.auth.currentUser?.role === 'Organization Admin';
   }
   get canEditActualDelivery(): boolean {
+    const role = this.auth.currentUser?.role ?? '';
+    if (role === 'Supervisor') {
+      return this.rolePermissions.can('deliveries', 'update');
+    }
+    return ['Organization Admin', 'Booker'].includes(role) && this.canUpdateTrip;
+  }
+  get canDeleteOrderRecords(): boolean {
     return ['Organization Admin', 'Booker'].includes(this.auth.currentUser?.role ?? '') && this.canUpdateTrip;
   }
   get canEditSupplierPickup(): boolean {
