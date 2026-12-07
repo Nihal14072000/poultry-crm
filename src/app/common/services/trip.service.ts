@@ -380,10 +380,15 @@ export class TripService {
   async saveDelivery(tripId: string, vendorDestinationId: string, input: { broiler: number; broilerWeight: number; broilerRate?: number; culls: number; cullsWeight: number; cullsRate?: number; feed: number; feedWeight: number; feedRate?: number; remarks: string; reason: string }, pendingSupplierPickupIds: string[] = [], pendingVendorDeliveryIds: string[] = [], existingDeliveryId?: string): Promise<string> {
     const data = await this.getDeliveryData(tripId, pendingSupplierPickupIds, pendingVendorDeliveryIds);
     if (data.supplierPickups.some((pickup) => !data.supplierReceipts.some((receipt) => String(receipt['vendorId'] ?? '') === pickup.vendorId))) throw new Error('Record actual receipts for every supplier before entering vendor deliveries.');
-    const isAdminEdit = !!existingDeliveryId && this.auth.currentUser?.role === 'Organization Admin' &&
-      this.rolePermissions.can('trips', 'update');
-    if (existingDeliveryId && !isAdminEdit) throw new Error('Only Organization Admins can edit actual vendor deliveries.');
-    if (!isAdminEdit && !['In transit', 'Delivery in progress'].includes(String(data.trip['status']))) throw new Error('This trip is not open for delivery entry.');
+    const role = this.auth.currentUser?.role ?? '';
+    const canEditExistingDelivery = !!existingDeliveryId && (
+      (['Organization Admin', 'Booker'].includes(role) && this.rolePermissions.can('trips', 'update')) ||
+      (role === 'Supervisor' && this.rolePermissions.can('deliveries', 'update'))
+    );
+    if (existingDeliveryId && !canEditExistingDelivery) {
+      throw new Error('You do not have permission to edit actual vendor deliveries.');
+    }
+    if (!canEditExistingDelivery && !['In transit', 'Delivery in progress'].includes(String(data.trip['status']))) throw new Error('This trip is not open for delivery entry.');
     const destination = data.destinations.find((item) => String(item['vendorDestinationId']) === vendorDestinationId);
     if (!destination) throw new Error('This delivery vendor is not assigned to the trip.');
     const prior = data.deliveries.filter((item) => String(item['vendorDestinationId']) === vendorDestinationId);
@@ -405,7 +410,7 @@ export class TripService {
       (input.broiler === 0 && broilerWeight > 0) || (input.culls === 0 && cullsWeight > 0)) {
       throw new Error('Enter a positive weight for each delivered bird type and leave weight blank when quantity is zero.');
     }
-    if (!isAdminEdit) {
+    if (!canEditExistingDelivery) {
       const cumulativeBroiler = prior.reduce((sum, item) => sum + Number(item['broiler'] ?? 0), 0) + input.broiler;
       const cumulativeCulls = prior.reduce((sum, item) => sum + Number(item['culls'] ?? 0), 0) + input.culls;
       const plannedTotal = Number(destination['orderedBroiler'] ?? 0) + Number(destination['orderedCulls'] ?? 0);

@@ -14,14 +14,16 @@
   } @else {
     <section class="panel trip-header"><div class="section-heading"><div><span class="step">ACTIVE TRIP</span><h2>{{ trip['tripNumber'] }}</h2></div><span class="status status-pill" [ngClass]="trip['status'] | statusPill">{{ trip['status'] }}</span></div><div class="details-grid"><div><small>Trip date</small><strong>{{ trip['tripDate'] }}</strong></div><div><small>Vehicle</small><strong>{{ trip['vehicleName'] }}</strong></div><div><small>Driver</small><strong>{{ trip['driverName'] }}</strong></div><div><small>Labour</small><strong>{{ trip['labourName'] || '—' }}</strong></div><div><small>Supervisor</small><strong>{{ trip['supervisorName'] }}</strong></div><div><small>Route</small><strong>{{ trip['route'] }}</strong></div><div><small>Supplier pickup(s)</small><strong>{{ trip['vendorNames'] }}</strong></div><div><small>Trip progress</small><strong>{{ progress() }}% · {{ recordedDestinations() }} / {{ destinations.length }} delivery stops recorded</strong></div></div><div class="progress"><span [style.width.%]="progress()"></span></div>
       @if (canStartTrip) { <button class="button button-primary save-button" (click)="startTrip()" [disabled]="saving">Start delivery</button> }</section>
-    @if (auth.currentUser?.role === 'Organization Admin') {
+    @if (canViewHeaderSales) {
       <section class="summary-grid">
         <article><small>Total sales</small><strong>{{ actualSalesTotal() | currency:'INR':'symbol':'1.2-2' }}</strong></article>
-        <article><small>Total purchase</small><strong>{{ actualSupplierCost() | currency:'INR':'symbol':'1.2-2' }}</strong></article>
-        <article><small>Total expense</small><strong>{{ totalTripExpenses() | currency:'INR':'symbol':'1.2-2' }}</strong></article>
-        <article><small>Payment received</small><strong>{{ totalPaymentReceived() | currency:'INR':'symbol':'1.2-2' }}</strong></article>
-        <article><small>Payment due</small><strong>{{ buyerPaymentsDue() | currency:'INR':'symbol':'1.2-2' }}</strong></article>
-        <article [class.profit-positive]="tripProfit() > 0" [class.profit-nonpositive]="tripProfit() <= 0"><small>Profit</small><strong>{{ tripProfit() | currency:'INR':'symbol':'1.2-2' }}</strong></article>
+        @if (auth.currentUser?.role === 'Organization Admin') {
+          <article><small>Total purchase</small><strong>{{ actualSupplierCost() | currency:'INR':'symbol':'1.2-2' }}</strong></article>
+          <article><small>Total expense</small><strong>{{ totalTripExpenses() | currency:'INR':'symbol':'1.2-2' }}</strong></article>
+          <article><small>Payment received</small><strong>{{ totalPaymentReceived() | currency:'INR':'symbol':'1.2-2' }}</strong></article>
+          <article><small>Payment due</small><strong>{{ buyerPaymentsDue() | currency:'INR':'symbol':'1.2-2' }}</strong></article>
+          <article [class.profit-positive]="tripProfit() > 0" [class.profit-nonpositive]="tripProfit() <= 0"><small>Profit</small><strong>{{ tripProfit() | currency:'INR':'symbol':'1.2-2' }}</strong></article>
+        }
       </section>
     }
     <section class="panel">
@@ -30,7 +32,7 @@
       @if (!allSupplierReceiptsSaved()) { <p class="feedback error">Record the actual receipt for every supplier before entering deliveries or mortality and before reconciliation.</p> }
       @for (form of supplierReceiptForms; track form.vendorId) {
         <article class="pickup-receipt">
-          <div class="pickup-receipt-heading"><strong>{{ form.vendorName }}</strong><div class="trip-payment-card-actions"><button class="button button-secondary" [class.icon-action]="activePickupVendorId !== form.vendorId && supplierReceipt(form.vendorId)" type="button" [attr.aria-label]="activePickupVendorId === form.vendorId ? 'Cancel actual receipt' : supplierReceipt(form.vendorId) ? 'Edit actual receipt' : 'Enter actual receipt'" [attr.title]="activePickupVendorId === form.vendorId ? 'Cancel actual receipt' : supplierReceipt(form.vendorId) ? 'Edit actual receipt' : 'Enter actual receipt'" (click)="toggleSupplierReceiptForm(form)" [disabled]="saving || !canEditSupplierPickup">@if (activePickupVendorId === form.vendorId) { Cancel } @else if (supplierReceipt(form.vendorId)) { <img src="assets/icons/actions/edit.svg" width="16" height="16" alt="" aria-hidden="true"> } @else { Enter actual receipt }</button>@if (canEditActualDelivery && supplierReceipt(form.vendorId)) { <button class="link-button delete-action" type="button" aria-label="Delete actual receipt" title="Delete actual receipt" (click)="deleteSupplierReceipt(form)" [disabled]="saving"><img src="assets/icons/actions/delete.svg" width="16" height="16" alt="" aria-hidden="true"></button> }</div></div>
+          <div class="pickup-receipt-heading"><strong>{{ form.vendorName }}</strong><div class="trip-payment-card-actions"><button class="button button-secondary" [class.icon-action]="activePickupVendorId !== form.vendorId && supplierReceipt(form.vendorId)" type="button" [attr.aria-label]="activePickupVendorId === form.vendorId ? 'Cancel actual receipt' : supplierReceipt(form.vendorId) ? 'Edit actual receipt' : 'Enter actual receipt'" [attr.title]="activePickupVendorId === form.vendorId ? 'Cancel actual receipt' : supplierReceipt(form.vendorId) ? 'Edit actual receipt' : 'Enter actual receipt'" (click)="toggleSupplierReceiptForm(form)" [disabled]="saving || !canEditSupplierPickup">@if (activePickupVendorId === form.vendorId) { Cancel } @else if (supplierReceipt(form.vendorId)) { <img src="assets/icons/actions/edit.svg" width="16" height="16" alt="" aria-hidden="true"> } @else { Enter actual receipt }</button>@if (canDeleteOrderRecords && supplierReceipt(form.vendorId)) { <button class="link-button delete-action" type="button" aria-label="Delete actual receipt" title="Delete actual receipt" (click)="deleteSupplierReceipt(form)" [disabled]="saving"><img src="assets/icons/actions/delete.svg" width="16" height="16" alt="" aria-hidden="true"></button> }</div></div>
           @if (plannedSupplier(form.vendorId); as planned) {
             <div class="table-wrap"><table><thead><tr><th>ITEM</th><th>{{ canViewPickupFinancials ? 'PROPOSED QTY / WEIGHT / RATE / COST' : 'PROPOSED QTY / WEIGHT' }}</th><th>{{ canViewPickupFinancials ? 'ACTUAL QTY / WEIGHT / COST' : 'ACTUAL QTY / WEIGHT' }}</th></tr></thead><tbody>
               <tr><th scope="row">Broiler</th><td>{{ planned.broiler.quantity }} · {{ planned.broiler.weight }} kg@if (canViewPickupFinancials) {  · {{ planned.broiler.rate | currency:'INR':'symbol':'1.2-2' }}/kg · {{ planned.broiler.total | currency:'INR':'symbol':'1.2-2' }} }</td><td>{{ supplierActualSummary(form.vendorId, 'broiler') }}</td></tr>
@@ -120,7 +122,7 @@
                   <td><img class="destination-disclosure-icon" [class.expanded]="isDestinationExpanded(id(destination))" src="assets/icons/actions/arrow-up.svg" alt="" aria-hidden="true"></td>
                   <td><strong>{{ destination['vendorName'] }}</strong></td>
                   <td>Total birds · {{ number(destination['orderedBroiler']) + number(destination['orderedCulls']) }}@if (canViewDestinationRates) {  · Proposed sales {{ destination['deliveryTotal'] | currency:'INR':'symbol':'1.2-2' }} }</td>
-                  <td>{{ delivered(id(destination),'broiler') + delivered(id(destination),'culls') }} birds@if (canViewDestinationRates) {  · Actual sales {{ deliveryRevenue(id(destination)) | currency:'INR':'symbol':'1.2-2' }} }</td>
+                  <td>{{ delivered(id(destination),'broiler') + delivered(id(destination),'culls') }} birds@if (canViewActualSales) {  · Actual sales {{ deliveryRevenue(id(destination)) | currency:'INR':'symbol':'1.2-2' }} }</td>
                   <td>{{ remaining(destination) }}</td>
                   <td><span class="status status-pill" [ngClass]="destinationStatus(destination) | statusPill">{{ destinationStatus(destination) }}</span></td>
                   <td (click)="$event.stopPropagation()">
@@ -128,7 +130,7 @@
                     @for (delivery of entries(id(destination)); track id(delivery)) {
                       @if (canEditActualDelivery) { <button class="link-button icon-action" type="button" aria-label="Edit actual delivery" title="Edit actual delivery" (click)="editActualDelivery(delivery)" [disabled]="saving"><img src="assets/icons/actions/edit.svg" width="16" height="16" alt="" aria-hidden="true"></button> }
                     }
-                    @if (canEditActualDelivery) {
+                    @if (canDeleteOrderRecords) {
                       <button class="link-button delete-action" type="button" aria-label="Delete order" title="Delete order" (click)="deleteVendorOrder(destination)" [disabled]="saving"><img src="assets/icons/actions/delete.svg" width="16" height="16" alt="" aria-hidden="true"></button>
                     }
                   </td>
@@ -160,7 +162,7 @@
                                 <span>Broiler</span><span>{{ delivered(id(destination),'broiler') }}</span><span>{{ deliveredWeight(id(destination),'broiler') }} kg</span>@if (canViewDestinationRates) { <span>{{ deliveryLineRate(id(destination),'broiler') | currency:'INR':'symbol':'1.2-2' }}/kg</span><span>{{ deliveryLineSales(id(destination),'broiler') | currency:'INR':'symbol':'1.2-2' }}</span> }
                                 <span>Culls</span><span>{{ delivered(id(destination),'culls') }}</span><span>{{ deliveredWeight(id(destination),'culls') }} kg</span>@if (canViewDestinationRates) { <span>{{ deliveryLineRate(id(destination),'culls') | currency:'INR':'symbol':'1.2-2' }}/kg</span><span>{{ deliveryLineSales(id(destination),'culls') | currency:'INR':'symbol':'1.2-2' }}</span> }
                                 <span>Feed ({{ trip['feedUnit'] }})</span><span>{{ delivered(id(destination),'feed') }}</span><span>{{ deliveredWeight(id(destination),'feed') }} kg</span>@if (canViewDestinationRates) { <span>{{ deliveryLineRate(id(destination),'feed') | currency:'INR':'symbol':'1.2-2' }}/kg</span><span>{{ deliveryLineSales(id(destination),'feed') | currency:'INR':'symbol':'1.2-2' }}</span> }
-                                @if (canViewDestinationRates) { <strong class="destination-line-total">Actual sales</strong><strong>{{ deliveryRevenue(id(destination)) | currency:'INR':'symbol':'1.2-2' }}</strong> }
+                                @if (canViewActualSales) { <strong class="destination-line-total">Actual sales</strong><strong>{{ deliveryRevenue(id(destination)) | currency:'INR':'symbol':'1.2-2' }}</strong> }
                               </div>
                             </section>
                           </div>
@@ -171,8 +173,8 @@
                 }
               }
             </tbody>
-            @if (canViewDestinationRates) {
-              <tfoot><tr class="table-total-row"><td></td><th scope="row">TOTAL</th><td><strong>Proposed sales · {{ plannedSalesTotal() | currency:'INR':'symbol':'1.2-2' }}</strong></td><td><strong>Actual sales · {{ actualSalesTotal() | currency:'INR':'symbol':'1.2-2' }}</strong></td><td colspan="3"></td></tr></tfoot>
+            @if (canViewDestinationRates || canViewActualSales) {
+              <tfoot><tr class="table-total-row"><td></td><th scope="row">TOTAL</th><td>@if (canViewDestinationRates) { <strong>Proposed sales · {{ plannedSalesTotal() | currency:'INR':'symbol':'1.2-2' }}</strong> }</td><td>@if (canViewActualSales) { <strong>Actual sales · {{ actualSalesTotal() | currency:'INR':'symbol':'1.2-2' }}</strong> }</td><td colspan="3"></td></tr></tfoot>
             }
           </table>
         </div>
