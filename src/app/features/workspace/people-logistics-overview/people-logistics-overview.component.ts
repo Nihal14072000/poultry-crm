@@ -5,6 +5,7 @@ import { RouterLink } from '@angular/router';
 import { TripRecord } from '../../../common/models/trip.model';
 import { PeopleLogisticsOverviewApiService } from '../../../common/services/people-logistics-overview-api.service';
 import { RolePermissionService } from '../../../common/services/role-permission.service';
+import { SessionAuthService } from '../../../common/services/session-auth.service';
 import { StatusPillPipe } from '../../../common/pipes/status-pill.pipe';
 
 type OverviewRecord = Record<string, string | number>;
@@ -40,7 +41,8 @@ export class PeopleLogisticsOverviewComponent implements OnInit {
 
   constructor(
     private readonly overviewApi: PeopleLogisticsOverviewApiService,
-    readonly rolePermissions: RolePermissionService
+    readonly rolePermissions: RolePermissionService,
+    private readonly auth: SessionAuthService
   ) {}
 
   get canSeeEmployees(): boolean {
@@ -52,6 +54,15 @@ export class PeopleLogisticsOverviewComponent implements OnInit {
   }
 
   get canSeeSellingParties(): boolean {
+    return this.rolePermissions.canAccessRoute('vendor-destinations') ||
+      this.auth.currentUser?.role === 'Supervisor';
+  }
+
+  get canSeeSellingPartyDuesCard(): boolean {
+    return this.rolePermissions.canAccessRoute('vendor-destinations');
+  }
+
+  get canOpenSellingPartyDirectory(): boolean {
     return this.rolePermissions.canAccessRoute('vendor-destinations');
   }
 
