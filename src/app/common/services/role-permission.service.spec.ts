@@ -66,6 +66,17 @@ describe('RolePermissionService', () => {
     expect(service.getRolePermissions('Organization Admin')).toContain('employees.*');
   });
 
+  it('allows Booker to add vehicles and employees and update employee records', () => {
+    currentUser.role = 'Booker';
+
+    expect(service.canAccessRoute('vehicles')).toBeTrue();
+    expect(service.can('vehicles', 'create')).toBeTrue();
+    expect(service.canAccessRoute('employees')).toBeTrue();
+    expect(service.can('employees', 'create')).toBeTrue();
+    expect(service.can('employees', 'update')).toBeTrue();
+    expect(service.can('employees', 'delete')).toBeFalse();
+  });
+
   it('does not use browser-stored role overrides', () => {
     currentUser.role = 'Farm Manager';
     spyOn(localStorage, 'getItem').and.returnValue(JSON.stringify({
