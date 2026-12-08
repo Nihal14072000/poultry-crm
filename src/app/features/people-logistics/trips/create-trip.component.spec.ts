@@ -106,12 +106,12 @@ describe('CreateTripComponent draft persistence', () => {
 
   it('sorts available supplier pickup parties alphabetically', async () => {
     const component = new CreateTripComponent(directories, tripApi, route, router, permissions, auth);
+    await component.ngOnInit();
     component.vendors = [
       { _demoId: '3', name: 'Charlie' },
       { _demoId: '1', name: 'alpha' },
       { _demoId: '2', name: 'Bravo' }
     ];
-    await component.ngOnInit();
 
     expect(component.availableVendors({ key: 1, vendorId: '', broiler: { quantity: null, weight: null, rate: null }, culls: { quantity: null, weight: null, rate: null }, feed: { quantity: null, weight: null, rate: null } }).map((vendor) => vendor['name']))
       .toEqual(['alpha', 'Bravo', 'Charlie']);
@@ -119,12 +119,12 @@ describe('CreateTripComponent draft persistence', () => {
 
   it('sorts available vendor sales destinations alphabetically', async () => {
     const component = new CreateTripComponent(directories, tripApi, route, router, permissions, auth);
+    await component.ngOnInit();
     component.deliveryVendors = [
       { _demoId: '3', name: 'Charlie' },
       { _demoId: '1', name: 'alpha' },
       { _demoId: '2', name: 'Bravo' }
     ];
-    await component.ngOnInit();
 
     expect(component.availableDeliveryVendors({ key: 1, vendorDestinationId: '', broilerQuantity: null, broilerWeight: null, broilerRate: null, cullsQuantity: null, cullsWeight: null, cullsRate: null, feedQuantity: null, feedWeight: null, feedRate: null }).map((vendor) => vendor['name']))
       .toEqual(['alpha', 'Bravo', 'Charlie']);
