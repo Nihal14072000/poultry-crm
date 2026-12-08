@@ -417,10 +417,16 @@ export class TripService {
       const deliveredTotal = cumulativeBroiler + cumulativeCulls;
       if (deliveredTotal < plannedTotal && !input.reason.trim()) throw new Error('Add a reason for the remaining delivery balance.');
     }
-    const isAdmin = this.auth.currentUser?.role === 'Organization Admin';
-    const broilerRate = isAdmin && input.broilerRate != null ? input.broilerRate : Number(destination['broilerRate'] ?? 0);
-    const cullsRate = isAdmin && input.cullsRate != null ? input.cullsRate : Number(destination['cullsRate'] ?? 0);
-    const feedRate = isAdmin && input.feedRate != null ? input.feedRate : Number(destination['feedRate'] ?? 0);
+    const role = this.auth.currentUser?.role ?? '';
+    const canSetActualRates = role === 'Organization Admin' ||
+      (role === 'Booker' && this.rolePermissions.can('trips', 'update'));
+    const rateOrProposed = (actualRate: number | undefined, proposedRate: unknown): number =>
+      actualRate != null && Number.isFinite(actualRate) && actualRate > 0
+        ? actualRate
+        : Number(proposedRate ?? 0);
+    const broilerRate = rateOrProposed(canSetActualRates ? input.broilerRate : undefined, destination['broilerRate']);
+    const cullsRate = rateOrProposed(canSetActualRates ? input.cullsRate : undefined, destination['cullsRate']);
+    const feedRate = rateOrProposed(canSetActualRates ? input.feedRate : undefined, destination['feedRate']);
     const deliveryId = await this.tripApi.saveVendorDelivery(tripId, vendorDestinationId, {
       broiler: input.broiler, broilerWeight, broilerRate,
       culls: input.culls, cullsWeight, cullsRate,
