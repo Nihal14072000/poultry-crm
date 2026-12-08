@@ -590,6 +590,12 @@ export class TripDeliveriesComponent implements OnInit {
   delivered(destinationId: string, kind: 'broiler' | 'culls' | 'feed'): number { return this.entries(destinationId).reduce((sum, item) => sum + Number(item[kind] ?? 0), 0); }
   deliveredWeight(destinationId: string, kind: 'broiler' | 'culls' | 'feed'): number { return this.entries(destinationId).reduce((sum, item) => sum + Number(item[`${kind}Weight`] ?? 0), 0); }
   deliveryRevenue(destinationId: string): number { return this.entries(destinationId).reduce((sum, item) => sum + Number(item['deliveryTotal'] ?? 0), 0); }
+  destinationProposedActualAmount(destination: TripRecord): number {
+    const destinationId = this.id(destination);
+    return (this.deliveredWeight(destinationId, 'broiler') * this.number(destination['broilerRate'])) +
+      (this.deliveredWeight(destinationId, 'culls') * this.number(destination['cullsRate'])) +
+      (this.deliveredWeight(destinationId, 'feed') * this.number(destination['feedRate']));
+  }
   deliveryLineSales(destinationId: string, kind: 'broiler' | 'culls' | 'feed'): number {
     return this.entries(destinationId).reduce((sum, item) => sum + this.number(item[`${kind}Total`]), 0);
   }
