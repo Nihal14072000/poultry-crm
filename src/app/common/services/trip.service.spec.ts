@@ -119,6 +119,68 @@ describe('TripService', () => {
     }), '83');
   });
 
+  it('uses proposed destination rates when actual delivery rates are missing', async () => {
+    currentUser = {
+      name: 'Booker', email: 'booker@example.com', role: 'Booker', permissions: '',
+      status: 'Active', authenticatedAt: ''
+    };
+    tripApi.getDeliveryData.and.resolveTo({
+      trip: { _demoId: 'trip-12', status: 'In transit', feedUnit: 'kg' },
+      supplierPickups: [],
+      supplierReceipts: [],
+      destinations: [{
+        vendorDestinationId: '51', orderedBroiler: 5, orderedCulls: 1,
+        broilerRate: 120, cullsRate: 45, feedRate: 25
+      }],
+      deliveries: [],
+      mortalities: [],
+      loadedBroiler: 5, loadedCulls: 1, loadedBirds: 6
+    });
+    tripApi.saveVendorDelivery.and.resolveTo('delivery-1');
+
+    await service.saveDelivery('trip-12', '51', {
+      broiler: 5, broilerWeight: 10, broilerRate: 0,
+      culls: 1, cullsWeight: 2, cullsRate: undefined,
+      feed: 0, feedWeight: 0, feedRate: 0,
+      remarks: '', reason: ''
+    });
+
+    expect(tripApi.saveVendorDelivery).toHaveBeenCalledWith('trip-12', '51', jasmine.objectContaining({
+      broilerRate: 120, cullsRate: 45, feedRate: 25
+    }), undefined);
+  });
+
+  it('keeps Booker-entered actual delivery rates when provided', async () => {
+    currentUser = {
+      name: 'Booker', email: 'booker@example.com', role: 'Booker', permissions: '',
+      status: 'Active', authenticatedAt: ''
+    };
+    tripApi.getDeliveryData.and.resolveTo({
+      trip: { _demoId: 'trip-12', status: 'In transit', feedUnit: 'kg' },
+      supplierPickups: [],
+      supplierReceipts: [],
+      destinations: [{
+        vendorDestinationId: '51', orderedBroiler: 5, orderedCulls: 1,
+        broilerRate: 100, cullsRate: 30, feedRate: 20
+      }],
+      deliveries: [],
+      mortalities: [],
+      loadedBroiler: 5, loadedCulls: 1, loadedBirds: 6
+    });
+    tripApi.saveVendorDelivery.and.resolveTo('delivery-1');
+
+    await service.saveDelivery('trip-12', '51', {
+      broiler: 5, broilerWeight: 10, broilerRate: 125,
+      culls: 1, cullsWeight: 2, cullsRate: 50,
+      feed: 0, feedWeight: 0, feedRate: 27,
+      remarks: '', reason: ''
+    });
+
+    expect(tripApi.saveVendorDelivery).toHaveBeenCalledWith('trip-12', '51', jasmine.objectContaining({
+      broilerRate: 125, cullsRate: 50, feedRate: 27
+    }), undefined);
+  });
+
   it('saves delivery quantities and weights above the planned stop amounts', async () => {
     tripApi.getDeliveryData.and.resolveTo({
       trip: { _demoId: 'trip-12', status: 'In transit', feedUnit: 'kg' },
