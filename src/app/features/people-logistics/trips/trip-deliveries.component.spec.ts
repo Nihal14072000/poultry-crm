@@ -536,4 +536,18 @@ describe('TripDeliveriesComponent payments', () => {
       jasmine.objectContaining({ isDeleted: true, isActive: false, serverUpdated: true })
     ]);
   });
+  it('allows Booker to enter actual rates in the vendor delivery option without granting supplier pickup rate access', () => {
+    component.rolePermissions.can.and.callFake((resource: string, action: string) =>
+      resource === 'trips' && action === 'update'
+    );
+    Object.defineProperty(component.auth, 'currentUser', {
+      configurable: true,
+      get: () => ({ role: 'Booker' })
+    });
+    component.trip = { _demoId: '12', status: 'In transit' };
+
+    expect(component.canEditActualDelivery).toBeTrue();
+    expect(component.canEditActualRates).toBeFalse();
+  });
+
 });
