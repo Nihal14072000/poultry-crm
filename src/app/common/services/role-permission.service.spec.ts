@@ -91,6 +91,12 @@ describe('RolePermissionService', () => {
     expect(service.can('vehicles', 'create')).toBeTrue();
     expect(service.can('vehicles', 'update')).toBeTrue();
     expect(service.can('vehicles', 'delete')).toBeTrue();
+    expect(service.canAccessRoute('suppliers')).toBeTrue();
+    expect(service.can('suppliers', 'update')).toBeTrue();
+    expect(service.can('suppliers', 'delete')).toBeTrue();
+    expect(service.canAccessRoute('vendor-destinations')).toBeTrue();
+    expect(service.can('vendor-destinations', 'update')).toBeTrue();
+    expect(service.can('vendor-destinations', 'delete')).toBeTrue();
   });
 
   it('does not use browser-stored role overrides', () => {
