@@ -91,7 +91,6 @@
         <div class="inline-entry">
           <div class="section-heading">
             <div><span class="step">{{ editingDeliveryId ? 'EDIT ACTUAL DELIVERY' : 'DELIVERY ENTRY' }}</span><h2>{{ currentDestination?.['vendorName'] }}</h2></div>
-            <button class="link-button" type="button" (click)="cancelEntry()">Cancel</button>
           </div>
           <p class="readonly">Proposed: {{ currentDestination?.['orderedBroiler'] }} broiler · {{ currentDestination?.['orderedBroilerWeight'] }} kg; {{ currentDestination?.['orderedCulls'] }} culls · {{ currentDestination?.['orderedCullsWeight'] }} kg; {{ currentDestination?.['orderedFeed'] }} {{ trip['feedUnit'] }} feed · {{ currentDestination?.['orderedFeedWeight'] }} kg.@if (canViewDestinationRates) { Proposed sales: {{ currentDestination?.['deliveryTotal'] | currency:'INR':'symbol':'1.2-2' }}. } Previously delivered: {{ delivered(activeOrderId,'broiler') }} broiler · {{ delivered(activeOrderId,'culls') }} culls · {{ delivered(activeOrderId,'feed') }} {{ trip['feedUnit'] }} feed · {{ deliveredWeight(activeOrderId,'broiler') + deliveredWeight(activeOrderId,'culls') + deliveredWeight(activeOrderId,'feed') }} kg@if (canViewDestinationRates) {  · {{ deliveryRevenue(activeOrderId) | currency:'INR':'symbol':'1.2-2' }} actual sales }.</p>
           <div class="form-grid delivery-entry-grid">
@@ -126,9 +125,9 @@
                   <td>{{ remaining(destination) }}</td>
                   <td><span class="status status-pill" [ngClass]="destinationStatus(destination) | statusPill">{{ destinationStatus(destination) }}</span></td>
                   <td (click)="$event.stopPropagation()">
-                    @if (canEnterDelivery && !entries(id(destination)).length) { <button class="link-button" type="button" (click)="open(destination)">Enter delivery</button> }
+                    @if (canEnterDelivery && !entries(id(destination)).length) { <button class="link-button" type="button" (click)="open(destination)">{{ activeOrderId === id(destination) && !editingDeliveryId ? 'Cancel' : 'Enter delivery' }}</button> }
                     @for (delivery of entries(id(destination)); track id(delivery)) {
-                      @if (canEditActualDelivery) { <button class="link-button icon-action" type="button" aria-label="Edit actual delivery" title="Edit actual delivery" (click)="editActualDelivery(delivery)" [disabled]="saving"><img src="assets/icons/actions/edit.svg" width="16" height="16" alt="" aria-hidden="true"></button> }
+                      @if (canEditActualDelivery) { <button class="link-button icon-action" type="button" [attr.aria-label]="editingDeliveryId === id(delivery) ? 'Cancel edit' : 'Edit actual delivery'" [attr.title]="editingDeliveryId === id(delivery) ? 'Cancel edit' : 'Edit actual delivery'" (click)="editActualDelivery(delivery)" [disabled]="saving"><img src="assets/icons/actions/edit.svg" width="16" height="16" alt="" aria-hidden="true"></button> }
                     }
                     @if (canDeleteOrderRecords) {
                       <button class="link-button delete-action" type="button" aria-label="Delete order" title="Delete order" (click)="deleteVendorOrder(destination)" [disabled]="saving"><img src="assets/icons/actions/delete.svg" width="16" height="16" alt="" aria-hidden="true"></button>

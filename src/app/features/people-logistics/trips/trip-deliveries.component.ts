@@ -714,8 +714,13 @@ export class TripDeliveriesComponent implements OnInit {
     return count > 1 ? 'Partially Delivered' : 'In Progress';
   }
   open(order: TripRecord): void {
+    const orderId = this.id(order);
+    if (this.activeOrderId === orderId && !this.editingDeliveryId) {
+      this.cancelEntry();
+      return;
+    }
     this.editingDeliveryId = '';
-    this.activeOrderId = this.id(order);
+    this.activeOrderId = orderId;
     this.broiler = 0; this.broilerWeight = 0; this.broilerRate = this.number(order['broilerRate']);
     this.culls = 0; this.cullsWeight = 0; this.cullsRate = this.number(order['cullsRate']);
     this.feed = 0; this.feedWeight = 0; this.feedRate = this.number(order['feedRate']);
@@ -723,7 +728,12 @@ export class TripDeliveriesComponent implements OnInit {
   }
   editActualDelivery(delivery: TripRecord): void {
     if (!this.canEditActualDelivery) return;
-    this.editingDeliveryId = this.id(delivery);
+    const deliveryId = this.id(delivery);
+    if (this.editingDeliveryId === deliveryId) {
+      this.cancelEntry();
+      return;
+    }
+    this.editingDeliveryId = deliveryId;
     this.activeOrderId = String(delivery['vendorDestinationId'] ?? '');
     if (!this.editingDeliveryId || !this.activeOrderId) {
       this.cancelEntry();
