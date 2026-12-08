@@ -17,6 +17,10 @@ export class RolePermissionService {
   can(resource: string, action: PermissionAction = 'read'): boolean {
     const user = this.auth.currentUser;
     if (!user || user.status.toLowerCase() !== 'active') return false;
+    // Booker permissions are centrally defined by the role template. Older user
+    // sessions may contain a stale resources/actions snapshot, so use the current
+    // Booker policy rather than hiding newly granted actions in the UI.
+    if (user.role === 'Booker') return canRoleAccess(user.role, resource, action);
     if (Array.isArray(user.resources)) {
       if (!user.resources.includes(resource)) return false;
       return action === 'read' || !!user.actions?.[action]?.includes(resource);
