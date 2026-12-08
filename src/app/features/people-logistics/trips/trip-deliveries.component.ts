@@ -255,7 +255,9 @@ export class TripDeliveriesComponent implements OnInit {
   }
   get availableStopVendors(): TripRecord[] {
     const existingIds = new Set(this.destinations.map((d) => String(d['vendorId'] ?? d['_demoId'] ?? '')));
-    return this.allDeliveryVendors.filter((v) => !existingIds.has(String(v['_demoId'] ?? '')));
+    return this.allDeliveryVendors
+      .filter((v) => !existingIds.has(String(v['_demoId'] ?? '')))
+      .sort((a, b) => String(a['name'] ?? '').localeCompare(String(b['name'] ?? ''), undefined, { sensitivity: 'base' }));
   }
   toggleAddStopForm(): void {
     this.showAddStopForm = !this.showAddStopForm;
@@ -334,16 +336,16 @@ export class TripDeliveriesComponent implements OnInit {
       (role === 'Supervisor' && this.rolePermissions.can('deliveries', 'update'));
   }
   get paymentParties(): { id: string; name: string }[] {
-    if (this.paymentType === 'BUYER_RECEIPT') {
-      return this.allDeliveryVendors.map((party) => ({
+    const parties = this.paymentType === 'BUYER_RECEIPT'
+      ? this.allDeliveryVendors.map((party) => ({
         id: `SELLING:${this.directoryPartyId(party)}`,
         name: String(party['name'] ?? party['vendorName'] ?? 'Unnamed vendor')
-      })).filter((party) => party.id !== 'SELLING:');
-    }
-    return this.allSuppliers.map((party) => ({
-      id: `BUYING:${this.directoryPartyId(party)}`,
-      name: String(party['name'] ?? party['vendorName'] ?? 'Unnamed supplier')
-    })).filter((party) => party.id !== 'BUYING:');
+      })).filter((party) => party.id !== 'SELLING:')
+      : this.allSuppliers.map((party) => ({
+        id: `BUYING:${this.directoryPartyId(party)}`,
+        name: String(party['name'] ?? party['vendorName'] ?? 'Unnamed supplier')
+      })).filter((party) => party.id !== 'BUYING:');
+    return parties.sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }));
   }
   private directoryPartyId(party: TripRecord): string {
     return String(party['_demoId'] ?? party['id'] ?? party['vendorId'] ?? party['supplierId'] ?? party['vendorDestinationId'] ?? '');
