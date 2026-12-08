@@ -104,6 +104,22 @@ describe('WorkspacePageComponent validation', () => {
     expect(component.deleteCandidate?['_demoId']).toBe('12');
   });
 
+  it('labels the vehicle creation action for Booker-accessible vehicle management', () => {
+    component.resource = 'vehicles';
+    component.title = 'Company vehicles';
+    component.mode = 'editable';
+    component.columns = [{ key: 'vehicle', label: 'VEHICLE NUMBER' }];
+    component.loading = false;
+    fixture.detectChanges();
+
+    const addButton = Array.from(fixture.nativeElement.querySelectorAll('.heading-actions button'))
+      .find((button: Element) => button.textContent?.includes('Add vehicle')) as HTMLButtonElement | undefined;
+    expect(addButton).toBeDefined();
+    addButton?.click();
+    expect(component.editorOpen).toBeTrue();
+    expect(fixture.nativeElement.textContent).toContain('Add vehicle');
+  });
+
   it('shows vehicle edit and delete actions in the table', () => {
     component.resource = 'vehicles';
     component.title = 'Company vehicles';
