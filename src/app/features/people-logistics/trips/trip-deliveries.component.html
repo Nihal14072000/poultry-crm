@@ -96,13 +96,13 @@
           <div class="form-grid delivery-entry-grid">
             <label>Broiler delivered<input name="broiler" type="number" min="0" step="1" inputmode="numeric" [(ngModel)]="broiler"></label>
             <label>Broiler weight (kg)<input name="broilerWeight" type="number" min="0" step="0.01" inputmode="decimal" [(ngModel)]="broilerWeight"></label>
-            @if (canEditActualDelivery) { <label>Broiler rate<input name="broilerRate" type="number" min="0" step="0.01" inputmode="decimal" [(ngModel)]="broilerRate"></label> }
+            @if (canEditActualDeliveryRates) { <label>Broiler rate<input name="broilerRate" type="number" min="0" step="0.01" inputmode="decimal" [(ngModel)]="broilerRate"></label> }
             <label>Culls delivered<input name="culls" type="number" min="0" step="1" inputmode="numeric" [(ngModel)]="culls"></label>
             <label>Culls weight (kg)<input name="cullsWeight" type="number" min="0" step="0.01" inputmode="decimal" [(ngModel)]="cullsWeight"></label>
-            @if (canEditActualDelivery) { <label>Culls rate<input name="cullsRate" type="number" min="0" step="0.01" inputmode="decimal" [(ngModel)]="cullsRate"></label> }
+            @if (canEditActualDeliveryRates) { <label>Culls rate<input name="cullsRate" type="number" min="0" step="0.01" inputmode="decimal" [(ngModel)]="cullsRate"></label> }
             <label>Feed delivered ({{ trip['feedUnit'] }})<input name="feed" type="number" min="0" step="0.01" inputmode="decimal" [(ngModel)]="feed"></label>
             <label>Feed weight (kg)<input name="feedWeight" type="number" min="0" step="0.01" inputmode="decimal" [(ngModel)]="feedWeight"></label>
-            @if (canEditActualDelivery) { <label>Feed rate<input name="feedRate" type="number" min="0" step="0.01" inputmode="decimal" [(ngModel)]="feedRate"></label> }
+            @if (canEditActualDeliveryRates) { <label>Feed rate<input name="feedRate" type="number" min="0" step="0.01" inputmode="decimal" [(ngModel)]="feedRate"></label> }
             <label class="wide">{{ editingDeliveryId ? 'Actual delivery note' : 'Shortage note (required for an incomplete delivery)' }}<input name="reason" [(ngModel)]="reason"></label>
             <label class="wide">Delivery note<textarea name="remarks" rows="2" [(ngModel)]="remarks"></textarea></label>
           </div>

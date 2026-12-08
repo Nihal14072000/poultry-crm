@@ -326,6 +326,11 @@ export class TripDeliveriesComponent implements OnInit {
     }
     return ['Organization Admin', 'Booker'].includes(role) && this.canUpdateTrip;
   }
+  get canEditActualDeliveryRates(): boolean {
+    const role = this.auth.currentUser?.role ?? '';
+    return role === 'Organization Admin' ||
+      (role === 'Booker' && this.rolePermissions.can('trips', 'update'));
+  }
   get canDeleteOrderRecords(): boolean {
     return ['Organization Admin', 'Booker'].includes(this.auth.currentUser?.role ?? '') && this.canUpdateTrip;
   }
