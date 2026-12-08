@@ -155,7 +155,8 @@ export const roleVisibility: Record<string, RoleVisibility> = {
     resources: ['trips', 'deliveries', 'vehicles', 'payments', 'expenses', 'employees', 'suppliers', 'vendor-destinations'],
     actions: {
       create: ['trips', 'payments', 'expenses', 'suppliers', 'vendor-destinations', 'vehicles', 'employees'],
-      update: ['trips', 'deliveries', 'payments', 'expenses', 'employees'],
+      update: ['trips', 'deliveries', 'payments', 'expenses', 'employees', 'vehicles'],
+      delete: ['employees', 'vehicles'],
       transition: ['trips', 'deliveries']
     }
   },
