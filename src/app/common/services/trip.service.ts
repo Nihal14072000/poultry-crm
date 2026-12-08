@@ -417,7 +417,6 @@ export class TripService {
       const deliveredTotal = cumulativeBroiler + cumulativeCulls;
       if (deliveredTotal < plannedTotal && !input.reason.trim()) throw new Error('Add a reason for the remaining delivery balance.');
     }
-    const role = this.auth.currentUser?.role ?? '';
     const canSetActualRates = role === 'Organization Admin' ||
       (role === 'Booker' && this.rolePermissions.can('trips', 'update'));
     const rateOrProposed = (actualRate: number | undefined, proposedRate: unknown): number =>
