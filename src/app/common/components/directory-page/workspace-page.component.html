@@ -13,7 +13,7 @@
         </a>
       }
       @if (isReportResource && can('export')) { <button class="button button-secondary" type="button" (click)="exportCurrentRecords()">⇩ Export</button> }
-      @if (mode !== 'read-only' && can('create')) { <button class="button button-primary" type="button" (click)="openCreate()"><span>＋</span> {{ resource === 'employees' ? 'Add employee' : mode === 'append-only' ? 'Add movement' : 'Add record' }}</button> }
+      @if (mode !== 'read-only' && can('create')) { <button class="button button-primary" type="button" (click)="openCreate()"><span>＋</span> {{ resource === 'employees' ? 'Add employee' : resource === 'vehicles' ? 'Add vehicle' : mode === 'append-only' ? 'Add movement' : 'Add record' }}</button> }
     </div>
   </div>
   @if (isNotificationResource) {
@@ -88,7 +88,7 @@
   @if (editorOpen) {
     <div class="dialog-backdrop" (click)="closeEditor()">
       <section class="record-dialog" [class.fleet-dialog]="resource === 'fleet'" role="dialog" aria-modal="true" [attr.aria-label]="(editorMode === 'create' ? 'Add ' : 'Edit ') + title" (click)="$event.stopPropagation()">
-        <div class="dialog-heading"><div><h2>{{ editorMode === 'create' ? (resource === 'employees' ? 'Add employee' : 'Add record') : (resource === 'employees' ? 'Edit employee' : 'Edit record') }}</h2><p>{{ title }} · {{ ['employees', 'vehicles'].includes(resource) ? 'Changes are saved to the backend.' : 'Demo changes are saved in this browser.' }}</p></div><button type="button" class="dialog-close" aria-label="Close" (click)="closeEditor()">×</button></div>
+        <div class="dialog-heading"><div><h2>{{ editorMode === 'create' ? (resource === 'employees' ? 'Add employee' : resource === 'vehicles' ? 'Add vehicle' : 'Add record') : (resource === 'employees' ? 'Edit employee' : resource === 'vehicles' ? 'Edit vehicle' : 'Edit record') }}</h2><p>{{ title }} · {{ ['employees', 'vehicles'].includes(resource) ? 'Changes are saved to the backend.' : 'Demo changes are saved in this browser.' }}</p></div><button type="button" class="dialog-close" aria-label="Close" (click)="closeEditor()">×</button></div>
         @if (editorMode === 'create' && hasSuggestions) {
           <p class="suggestion-note">Start typing in a field to see suggestions from existing records.</p>
         }
@@ -123,7 +123,7 @@
         </div>
         @if (validationAttempted && recordValidationError) { <div class="dialog-error" role="alert">{{ recordValidationError }}</div> }
         @if (actionError) { <div class="dialog-error" role="alert">{{ actionError }}</div> }
-        <div class="dialog-footer"><button class="button button-secondary" type="button" (click)="closeEditor()">Cancel</button><button class="button button-primary" type="button" [disabled]="saving || !can(editorMode === 'create' ? 'create' : 'update')" (click)="saveRecord()">{{ saving ? 'Saving…' : resource === 'employees' && editorMode === 'create' ? 'Create employee' : (editorMode === 'create' ? 'Create record' : 'Save changes') }}</button></div>
+        <div class="dialog-footer"><button class="button button-secondary" type="button" (click)="closeEditor()">Cancel</button><button class="button button-primary" type="button" [disabled]="saving || !can(editorMode === 'create' ? 'create' : 'update')" (click)="saveRecord()">{{ saving ? 'Saving…' : resource === 'employees' && editorMode === 'create' ? 'Create employee' : resource === 'vehicles' && editorMode === 'create' ? 'Create vehicle' : (editorMode === 'create' ? 'Create record' : 'Save changes') }}</button></div>
       </section>
     </div>
   }
