@@ -331,7 +331,9 @@ export class CreateTripComponent implements OnInit {
 
   availableDeliveryVendors(stop: VendorDeliveryForm): TripRecord[] {
     const used = new Set(this.deliveryStops.filter((item) => item.key !== stop.key).map((item) => item.vendorDestinationId));
-    return this.deliveryVendors.filter((item) => this.recordId(item) === stop.vendorDestinationId || !used.has(this.recordId(item)));
+    return this.deliveryVendors
+      .filter((item) => this.recordId(item) === stop.vendorDestinationId || !used.has(this.recordId(item)))
+      .sort((a, b) => String(a['name'] ?? '').localeCompare(String(b['name'] ?? ''), undefined, { sensitivity: 'base' }));
   }
 
   selectedDeliveryVendor(stop: VendorDeliveryForm): TripRecord | undefined {
@@ -404,10 +406,12 @@ export class CreateTripComponent implements OnInit {
     const selectedElsewhere = new Set(this.vendorPickups
       .filter((other) => other.key !== pickup.key && other.vendorId)
       .map((other) => other.vendorId));
-    return this.vendors.filter((vendor) => {
-      const id = String(vendor['_demoId'] ?? '');
-      return id === pickup.vendorId || !selectedElsewhere.has(id);
-    });
+    return this.vendors
+      .filter((vendor) => {
+        const id = String(vendor['_demoId'] ?? '');
+        return id === pickup.vendorId || !selectedElsewhere.has(id);
+      })
+      .sort((a, b) => String(a['name'] ?? '').localeCompare(String(b['name'] ?? ''), undefined, { sensitivity: 'base' }));
   }
 
   addVendor(): void {
