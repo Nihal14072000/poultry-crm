@@ -77,6 +77,22 @@ describe('RolePermissionService', () => {
     expect(service.can('employees', 'delete')).toBeFalse();
   });
 
+  it('uses current Booker CRUD permissions even when the session has stale permission snapshots', () => {
+    auth.currentUser = {
+      ...auth.currentUser!,
+      role: 'Booker',
+      resources: ['trips', 'employees', 'vehicles'],
+      actions: { create: ['employees', 'vehicles'] }
+    } as any;
+
+    expect(service.can('employees', 'create')).toBeTrue();
+    expect(service.can('employees', 'update')).toBeTrue();
+    expect(service.can('employees', 'delete')).toBeTrue();
+    expect(service.can('vehicles', 'create')).toBeTrue();
+    expect(service.can('vehicles', 'update')).toBeTrue();
+    expect(service.can('vehicles', 'delete')).toBeTrue();
+  });
+
   it('does not use browser-stored role overrides', () => {
     currentUser.role = 'Farm Manager';
     spyOn(localStorage, 'getItem').and.returnValue(JSON.stringify({
