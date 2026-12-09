@@ -173,7 +173,7 @@
               }
             </tbody>
             @if (canViewDestinationRates || canViewActualSales) {
-              <tfoot><tr class="table-total-row"><td></td><th scope="row">TOTAL</th><td><strong>Actual qty · {{ totalDelivered() }} birds · Actual wt · {{ totalActualVendorDeliveryWeight() }} kg</strong></td><td>@if (canViewActualSales) { <strong>Actual sales · {{ actualSalesTotal() | currency:'INR':'symbol':'1.2-2' }}</strong> }</td><td colspan="3"></td></tr></tfoot>
+              <tfoot><tr class="table-total-row"><td></td><th scope="row">TOTAL</th><td><strong>{{ totalDelivered() }} / {{ totalActualVendorDeliveryWeight() }} kg</strong></td><td>@if (canViewActualSales) { <strong>Actual sales · {{ actualSalesTotal() | currency:'INR':'symbol':'1.2-2' }}</strong> }</td><td colspan="3"></td></tr></tfoot>
             }
           </table>
         </div>
