@@ -4,6 +4,7 @@ import { CommonModule } from '@angular/common';
 import { Component, OnInit } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { NgSelectModule } from '@ng-select/ng-select';
 import { TripRecord, VendorDeliveryInput, VendorPickupInput } from '../../../common/models/trip.model';
 import { DirectoryService } from '../../../common/services/directory.service';
 import { RolePermissionService } from '../../../common/services/role-permission.service';
@@ -94,7 +95,7 @@ function today(): string {
 @Component({
   selector: 'app-create-trip',
   standalone: true,
-  imports: [CommonModule, LoadingSkeletonComponent, InfoPopoverComponent, FormsModule, RouterLink],
+  imports: [CommonModule, LoadingSkeletonComponent, InfoPopoverComponent, FormsModule, NgSelectModule, RouterLink],
   templateUrl: './create-trip.component.html',
   styleUrl: './create-trip.component.css'
 })
