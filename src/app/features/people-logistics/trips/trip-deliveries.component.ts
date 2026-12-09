@@ -86,6 +86,7 @@ export class TripDeliveriesComponent implements OnInit {
   remarks = '';
   reason = '';
   mortalityQuantity = 0;
+  mortalityWeight = 0;
   mortalityRemarks = '';
   mortalityImageFile: File | null = null;
   mortalityImagePreviewUrl = '';
@@ -496,12 +497,14 @@ export class TripDeliveriesComponent implements OnInit {
     this.editingMortalityId = this.id(record);
     if (!this.editingMortalityId) return;
     this.mortalityQuantity = this.number(record['quantity']);
+    this.mortalityWeight = this.number(record['weight']);
     this.mortalityRemarks = String(record['remarks'] ?? '');
     this.showMortalityForm = true;
   }
   cancelMortalityEdit(): void {
     this.editingMortalityId = '';
     this.mortalityQuantity = 0;
+    this.mortalityWeight = 0;
     this.mortalityRemarks = '';
     this.mortalityImageFile = null;
     if (this.mortalityImagePreviewUrl) {
@@ -579,9 +582,14 @@ export class TripDeliveriesComponent implements OnInit {
     return this.supplierReceipts.length > 0 && allDestinationsDelivered &&
       this.weightReconciliationDifference() > this.weightToleranceKg;
   }
+  totalMortalityWeight(): number {
+    return this.mortalities.reduce((sum, record) => sum + this.number(record['weight']), 0);
+  }
   weightReconciliationDifference(): number {
     if (!this.supplierReceipts.length || !this.deliveries.length) return 0;
-    return Math.round(Math.abs(this.totalActualSupplierWeight() - this.totalActualVendorDeliveryWeight()) * 100) / 100;
+    return Math.round(Math.abs(
+      this.totalActualSupplierWeight() - this.totalActualVendorDeliveryWeight() - this.totalMortalityWeight()
+    ) * 100) / 100;
   }
   get hasMissingDestinationDeliveries(): boolean {
     return this.destinations.some((destination) => !this.entries(this.id(destination)).length);
@@ -869,7 +877,7 @@ export class TripDeliveriesComponent implements OnInit {
     this.saving = true; this.error = '';
     try {
       const editing = !!this.editingMortalityId;
-      await this.service.saveTripMortality(this.id(this.trip), Number(this.mortalityQuantity), this.mortalityRemarks, this.pendingPickupIds(), this.pendingDeliveryIds(), this.editingMortalityId || undefined, this.mortalityImageFile);
+      await this.service.saveTripMortality(this.id(this.trip), Number(this.mortalityQuantity), this.mortalityRemarks, this.pendingPickupIds(), this.pendingDeliveryIds(), this.editingMortalityId || undefined, this.mortalityImageFile, Number(this.mortalityWeight ?? 0));
       this.cancelMortalityEdit();
       this.toast.success(editing ? 'Trip mortality record updated successfully.' : 'Trip mortality record saved successfully.');
       await this.load();
