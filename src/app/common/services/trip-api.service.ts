@@ -88,6 +88,7 @@ interface ApiMortality extends Record<string, unknown> {
   id?: number;
   tripId?: number;
   combinedMortality?: number;
+  weight?: number;
   reason?: string;
   imagePath?: string;
   createDate?: string;
@@ -438,6 +439,7 @@ export class TripApiService {
       .map((record) => ({
         _demoId: String(record.id ?? ''),
         quantity: Number(record.combinedMortality ?? 0),
+        weight: Number(record.weight ?? 0),
         remarks: String(record.reason ?? ''),
         imagePath: String(record.imagePath ?? ''),
         recordedAt: String(record.createDate ?? '')
@@ -591,10 +593,11 @@ export class TripApiService {
     await firstValueFrom(this.http.put(`${this.baseUrl}/trips/${tripId}/update`, { sellingParties: remaining }));
   }
 
-  async saveMortality(tripId: string, quantity: number, reason: string, existingId?: string, imageFile?: File | null): Promise<void> {
+  async saveMortality(tripId: string, quantity: number, reason: string, existingId?: string, imageFile?: File | null, weight = 0): Promise<void> {
     const mortality = {
       tripId: this.parseId(tripId),
       combinedMortality: quantity,
+      weight,
       reason: reason.trim(),
       isActive: true,
       isDeleted: false
@@ -626,6 +629,7 @@ export class TripApiService {
       id,
       tripId: this.parseId(tripId),
       combinedMortality: Number(record['quantity'] ?? 0),
+      weight: Number(record['weight'] ?? 0),
       reason: String(record['remarks'] ?? '').trim(),
       isActive: false,
       isDeleted: true

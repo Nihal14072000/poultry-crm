@@ -289,10 +289,17 @@ export class TripService {
     }, 0);
   }
 
+  private actualMortalityWeight(data: TripDeliveryData): number {
+    return data.mortalities.reduce((sum, record) => {
+      const value = Number(record['weight'] ?? 0);
+      return sum + (Number.isFinite(value) && value > 0 ? value : 0);
+    }, 0);
+  }
+
   private weightReconciliationDifference(data: TripDeliveryData): number {
     if (!data.supplierReceipts.length) return 0;
     return Math.round(Math.abs(
-      this.actualSupplierPickupWeight(data) - this.actualVendorDeliveryWeight(data)
+      this.actualSupplierPickupWeight(data) - this.actualVendorDeliveryWeight(data) - this.actualMortalityWeight(data)
     ) * 100) / 100;
   }
 
@@ -485,11 +492,12 @@ export class TripService {
     await this.tripApi.updateTripStatus(tripId, 'In transit');
   }
 
-  async saveTripMortality(tripId: string, quantity: number, remarks: string, pendingSupplierPickupIds: string[] = [], pendingVendorDeliveryIds: string[] = [], mortalityId?: string, imageFile?: File | null): Promise<void> {
+  async saveTripMortality(tripId: string, quantity: number, remarks: string, pendingSupplierPickupIds: string[] = [], pendingVendorDeliveryIds: string[] = [], mortalityId?: string, imageFile?: File | null, weight = 0): Promise<void> {
     const data = await this.getDeliveryData(tripId, pendingSupplierPickupIds, pendingVendorDeliveryIds);
     if (String(data.trip['status']) === 'Completed') throw new Error('Completed trip records are read-only.');
     if (data.supplierPickups.some((pickup) => !data.supplierReceipts.some((receipt) => String(receipt['vendorId'] ?? '') === pickup.vendorId))) throw new Error('Record actual receipts for every supplier before entering mortality.');
     if (!Number.isSafeInteger(quantity) || quantity < 0) throw new Error('Mortality must be a non-negative whole number.');
+    if (!Number.isFinite(weight) || weight < 0) throw new Error('Mortality weight cannot be negative.');
     const birdsLoaded = data.loadedBirds;
     const birdsDelivered = data.deliveries.reduce((sum, item) => sum + Number(item['broiler'] ?? 0) + Number(item['culls'] ?? 0), 0);
     const existingRecord = mortalityId
@@ -500,7 +508,7 @@ export class TripService {
       .filter((record) => record !== existingRecord)
       .reduce((sum, record) => sum + Number(record['quantity'] ?? 0), 0);
     if (quantity > birdsLoaded - birdsDelivered - existingMortality) throw new Error('Mortality cannot exceed the remaining loaded bird quantity.');
-    await this.tripApi.saveMortality(tripId, quantity, remarks, mortalityId, imageFile);
+    await this.tripApi.saveMortality(tripId, quantity, remarks, mortalityId, imageFile, Math.round(weight * 100) / 100);
   }
 
   getMortalityImageBlob(mortalityId: string): Promise<Blob> {
