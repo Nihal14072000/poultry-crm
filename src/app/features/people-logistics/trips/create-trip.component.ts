@@ -365,6 +365,8 @@ export class CreateTripComponent implements OnInit {
   }
 
   get canSave(): boolean {
+    const role = this.auth.currentUser?.role ?? '';
+    if (!this.editTripId && role === 'Booker') return true;
     return this.rolePermissions.can('trips', this.editTripId ? 'update' : 'create');
   }
 
