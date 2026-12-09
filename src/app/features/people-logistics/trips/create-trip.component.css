@@ -35,7 +35,7 @@ select:focus,input:focus { border-color: #a3c793; box-shadow: 0 0 0 2px rgba(163
 .vendor-number { align-items: center; background: #eaf1e9; border-radius: 50%; color: #527c5b; display: inline-flex; flex: 0 0 26px; font-size: 9px; font-weight: 700; height: 26px; justify-content: center; margin-top: 4px; }
 .vendor-card-heading label { max-width: 360px; width: 100%; }
 .remove-vendor { background: transparent; border: 0; color: #a25243; cursor: pointer; font-size: 9px; margin-left: auto; padding: 8px 4px; }
-.pickup-table-wrap { overflow-x: auto; }
+.pickup-table-wrap { max-width: 100%; overflow-x: scroll; overflow-y: hidden; overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch; touch-action: pan-x; scrollbar-width: auto; }
 .pickup-table { border-collapse: collapse; text-align: left; width: 100%; }
 .pickup-table th,.pickup-table td { border-bottom: 1px solid #f0f2ef; font-size: 9px; padding: 10px 14px; }
 .pickup-table thead th { background: #fcfdfa; color: #8b968d; font-size: 8px; letter-spacing: .55px; white-space: nowrap; }
@@ -78,7 +78,10 @@ select:focus,input:focus { border-color: #a3c793; box-shadow: 0 0 0 2px rgba(163
 @media(max-width:560px) {
   .page-heading { align-items: flex-start; flex-direction: column; gap: 12px; }
   .panel { padding: 15px 12px; }
+  .vendor-card { overflow: visible; }
   .vendor-card-heading { padding: 11px; }
+  .pickup-table-wrap { width: 100%; }
+  .pickup-table { min-width: 700px; }
   .vendor-hint { margin-left: 0; }
   .pickup-table { min-width: 700px; }
   .summary-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
