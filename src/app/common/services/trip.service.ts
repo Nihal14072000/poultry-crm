@@ -410,6 +410,10 @@ export class TripService {
     }
     const feedUnit = String(data.trip['feedUnit'] ?? '');
     const isAdmin = this.auth.currentUser?.role === 'Organization Admin';
+    const rateOrProposed = (actualRate: number | undefined, proposedRate: unknown): number =>
+      actualRate != null && Number.isFinite(actualRate) && actualRate > 0
+        ? actualRate
+        : Number(proposedRate ?? 0);
     let normalizedOrderLines: Array<{ orderTypeId: number; quantity: number; weight: number; rate: number }> | undefined;
     if (input.orderLines?.length) {
       const plannedRates = new Map((planned.orderLines ?? []).map((l) => [Number(l.orderTypeId), Number(l.rate ?? 0)]));
@@ -425,7 +429,10 @@ export class TripService {
           throw new Error(`Enter a positive quantity and weight together for ${label}.`);
         }
         if (qty > 0) hasPositiveQty = true;
-        const rate = Number(isAdmin ? (line.rate ?? 0) : (plannedRates.get(Number(line.orderTypeId)) ?? 0));
+        const rate = rateOrProposed(
+          isAdmin ? line.rate : undefined,
+          plannedRates.get(Number(line.orderTypeId))
+        );
         if (!Number.isFinite(rate) || rate < 0 || Math.abs(rate * 100 - Math.round(rate * 100)) > 1e-8) {
           throw new Error(`${label} rate must be a non-negative amount with no more than two decimal places.`);
         }
@@ -482,6 +489,10 @@ export class TripService {
       : undefined;
     if (existingDeliveryId && !existing) throw new Error('This actual delivery could not be found for the selected Vendor Destination.');
     const isAdmin = this.auth.currentUser?.role === 'Organization Admin';
+    const rateOrProposed = (actualRate: number | undefined, proposedRate: unknown): number =>
+      actualRate != null && Number.isFinite(actualRate) && actualRate > 0
+        ? actualRate
+        : Number(proposedRate ?? 0);
     let normalizedOrderLines: Array<{ orderTypeId: number; quantity: number; weight: number; rate: number }> | undefined;
     let broilerWeight = 0;
     let cullsWeight = 0;
@@ -506,7 +517,10 @@ export class TripService {
         }
         if (qty > 0) hasPositiveQty = true;
         currentQtyTotal += qty;
-        const rate = Number(isAdmin ? (line.rate ?? 0) : (plannedRates.get(Number(line.orderTypeId)) ?? 0));
+        const rate = rateOrProposed(
+          isAdmin ? line.rate : undefined,
+          plannedRates.get(Number(line.orderTypeId))
+        );
         if (!Number.isFinite(rate) || rate < 0 || Math.abs(rate * 100 - Math.round(rate * 100)) > 1e-8) {
           throw new Error(`${label} rate must be a non-negative amount with no more than two decimal places.`);
         }
@@ -546,9 +560,9 @@ export class TripService {
         if (deliveredTotal < plannedTotal && !input.reason.trim()) throw new Error('Add a reason for the remaining delivery balance.');
       }
     }
-    const broilerRate = isAdmin && input.broilerRate != null ? input.broilerRate : Number(destination['broilerRate'] ?? 0);
-    const cullsRate = isAdmin && input.cullsRate != null ? input.cullsRate : Number(destination['cullsRate'] ?? 0);
-    const feedRate = isAdmin && input.feedRate != null ? input.feedRate : Number(destination['feedRate'] ?? 0);
+    const broilerRate = rateOrProposed(isAdmin ? input.broilerRate : undefined, destination['broilerRate']);
+    const cullsRate = rateOrProposed(isAdmin ? input.cullsRate : undefined, destination['cullsRate']);
+    const feedRate = rateOrProposed(isAdmin ? input.feedRate : undefined, destination['feedRate']);
     const deliveryId = await this.tripApi.saveVendorDelivery(tripId, vendorDestinationId, {
       broiler: input.broiler, broilerWeight, broilerRate,
       culls: input.culls, cullsWeight, cullsRate,
