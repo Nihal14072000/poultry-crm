@@ -120,6 +120,7 @@ export interface TripDeliveryData {
   loadedBroiler: number;
   loadedCulls: number;
   loadedBirds: number;
+  orderTypes?: Array<{ id: number; name: string }>;
 }
 
 export interface TripFormOptions {
@@ -131,6 +132,8 @@ export interface TripFormOptions {
   deliveryVendors: TripRecord[];
   trips: TripRecord[];
   orderTypeIds: Record<OrderKind, number>;
+  orderTypes?: Array<{ id: number; name: string }>;
+  allOrderTypes?: Array<{ id: number; name: string; isActive: boolean }>;
 }
 
 export interface TripDetailsResponse {
@@ -188,7 +191,17 @@ export class TripApiService {
       supervisors: supervisors.filter(this.isActive).map((supervisor) => this.supervisorRecord(supervisor)),
       deliveryVendors: deliveryVendors.map((party) => this.partyRecord(party)),
       trips: trips.filter((trip) => !trip['isDeleted']).map((trip) => this.tripRecord(trip, vehicleById, driverById)),
-      orderTypeIds
+      orderTypeIds,
+      orderTypes: orderTypes
+        .filter(this.isActive)
+        .map((ot) => ({ id: Number(ot.id), name: String(ot.name ?? '').trim() }))
+        .filter((ot) => Number.isSafeInteger(ot.id) && ot.id > 0 && ot.name.length > 0)
+        .sort((a, b) => a.name.localeCompare(b.name)),
+      allOrderTypes: orderTypes
+        .filter((ot) => ot.isDeleted !== true)
+        .map((ot) => ({ id: Number(ot.id), name: String(ot.name ?? '').trim(), isActive: ot.isActive !== false }))
+        .filter((ot) => Number.isSafeInteger(ot.id) && ot.id > 0 && ot.name.length > 0)
+        .sort((a, b) => a.name.localeCompare(b.name))
     };
   }
 
@@ -255,14 +268,52 @@ export class TripApiService {
     });
   }
 
+  private static readonly orderTypesCacheKey = 'flockwise.orderTypes.cache';
+
   getOrderTypes(): Promise<ApiEntity[]> {
     if (!this.orderTypesRequest) {
-      this.orderTypesRequest = firstValueFrom(this.http.get<ApiEntity[]>(`${this.baseUrl}/order-types`)).catch((error) => {
-        this.orderTypesRequest = undefined;
-        throw error;
-      });
+      if (typeof window !== 'undefined') {
+        try {
+          const cached = window.sessionStorage.getItem(TripApiService.orderTypesCacheKey);
+          if (cached) {
+            const parsed: unknown = JSON.parse(cached);
+            if (Array.isArray(parsed) && parsed.length > 0) {
+              this.orderTypesRequest = Promise.resolve(parsed as ApiEntity[]);
+              return this.orderTypesRequest;
+            }
+          }
+        } catch {
+          // Ignore invalid cache and fetch fresh order types.
+        }
+      }
+      this.orderTypesRequest = firstValueFrom(this.http.get<ApiEntity[]>(`${this.baseUrl}/order-types`))
+        .then((rows) => {
+          if (typeof window !== 'undefined' && Array.isArray(rows)) {
+            try {
+              window.sessionStorage.setItem(TripApiService.orderTypesCacheKey, JSON.stringify(rows));
+            } catch {
+              // Ignore storage quota errors.
+            }
+          }
+          return rows;
+        })
+        .catch((error) => {
+          this.orderTypesRequest = undefined;
+          throw error;
+        });
     }
     return this.orderTypesRequest;
+  }
+
+  invalidateOrderTypesCache(): void {
+    this.orderTypesRequest = undefined;
+    if (typeof window !== 'undefined') {
+      try {
+        window.sessionStorage.removeItem(TripApiService.orderTypesCacheKey);
+      } catch {
+        // Ignore storage errors.
+      }
+    }
   }
 
   async createParty(type: 'buying' | 'selling', party: { name: string; contact: string; location: string; outstanding: number | null; isActive: boolean }): Promise<void> {
@@ -454,6 +505,18 @@ export class TripApiService {
     const deliveries = [...deliveriesById.values()];
     const loadedBroiler = supplierReceipts.reduce((sum, receipt) => sum + Number(receipt['broilerQuantity'] ?? 0), 0);
     const loadedCulls = supplierReceipts.reduce((sum, receipt) => sum + Number(receipt['cullsQuantity'] ?? 0), 0);
+    const loadedBirds = supplierReceipts.reduce((sum, receipt) => {
+      if (typeof receipt['orderLines'] === 'string') {
+        try {
+          const parsed = JSON.parse(receipt['orderLines']) as Array<{ orderTypeId?: number; quantity?: number }>;
+          if (Array.isArray(parsed) && parsed.length) {
+            return sum + parsed.reduce((lSum, l) =>
+              orderNames.get(Number(l.orderTypeId)) === 'feed' ? lSum : lSum + Number(l.quantity ?? 0), 0);
+          }
+        } catch { /* fallback */ }
+      }
+      return sum + Number(receipt['broilerQuantity'] ?? 0) + Number(receipt['cullsQuantity'] ?? 0);
+    }, 0);
     return {
       trip: details.trip,
       supplierPickups: details.vendorPickups,
@@ -464,7 +527,11 @@ export class TripApiService {
       expenses,
       loadedBroiler,
       loadedCulls,
-      loadedBirds: loadedBroiler + loadedCulls
+      loadedBirds,
+      orderTypes: orderTypes
+        .filter((ot) => ot.isDeleted !== true)
+        .map((ot) => ({ id: Number(ot.id), name: String(ot.name ?? '').trim() }))
+        .filter((ot) => Number.isSafeInteger(ot.id) && ot.id > 0 && ot.name.length > 0)
     };
   }
 
@@ -484,7 +551,13 @@ export class TripApiService {
     trip['totalBroiler'] = vendorPickups.reduce((sum, pickup) => sum + pickup.broiler.quantity, 0);
     trip['totalCulls'] = vendorPickups.reduce((sum, pickup) => sum + pickup.culls.quantity, 0);
     trip['totalFeed'] = vendorPickups.reduce((sum, pickup) => sum + pickup.feed.quantity, 0);
-    trip['totalBirds'] = Number(trip['totalBroiler']) + Number(trip['totalCulls']);
+    trip['totalBirds'] = vendorPickups.reduce((sum, pickup) => {
+      if (pickup.orderLines?.length) {
+        return sum + pickup.orderLines.reduce((lSum, l) =>
+          orderNames.get(Number(l.orderTypeId)) === 'feed' ? lSum : lSum + Number(l.quantity ?? 0), 0);
+      }
+      return sum + pickup.broiler.quantity + pickup.culls.quantity;
+    }, 0);
     trip['grandTotal'] = vendorPickups.reduce((sum, pickup) => sum + pickup.total, 0);
     return { trip, vendorPickups, supplierReceipts: [], vendorDestinations, deliveryEntries: [] };
   }
@@ -492,15 +565,29 @@ export class TripApiService {
   async saveSupplierPickup(
     tripId: string,
     vendorId: string,
-    input: { broiler: number; broilerWeight: number; broilerRate: number; culls: number; cullsWeight: number; cullsRate: number; feed: number; feedWeight: number; feedRate: number; note: string },
+    input: { broiler: number; broilerWeight: number; broilerRate: number; culls: number; cullsWeight: number; cullsRate: number; feed: number; feedWeight: number; feedRate: number; note: string; orderLines?: Array<{ orderTypeId: number; quantity: number; weight: number; rate: number }> },
     existingId?: string
   ): Promise<string> {
     const supplierId = this.parseId(vendorId);
-    const orders = await this.actualOrders(this.parseId(tripId), [
-      { kind: 'broiler', quantity: input.broiler, weight: input.broilerWeight, rate: input.broilerRate },
-      { kind: 'culls', quantity: input.culls, weight: input.cullsWeight, rate: input.cullsRate },
-      { kind: 'feed', quantity: input.feed, weight: input.feedWeight, rate: input.feedRate }
-    ]);
+    const parsedTripId = this.parseId(tripId);
+    const orders = input.orderLines?.length
+      ? input.orderLines
+          .filter((line) => line.quantity > 0 || line.weight > 0)
+          .map((line) => ({
+            tripId: parsedTripId,
+            orderTypeId: line.orderTypeId,
+            qty: line.quantity,
+            weight: line.weight,
+            rate: line.rate,
+            total: Math.round(line.weight * line.rate * 100) / 100,
+            isActive: true,
+            isDeleted: false
+          }))
+      : await this.actualOrders(parsedTripId, [
+          { kind: 'broiler', quantity: input.broiler, weight: input.broilerWeight, rate: input.broilerRate },
+          { kind: 'culls', quantity: input.culls, weight: input.cullsWeight, rate: input.cullsRate },
+          { kind: 'feed', quantity: input.feed, weight: input.feedWeight, rate: input.feedRate }
+        ]);
     const note = input.note.trim();
     let pickupId: number;
     if (existingId) {
@@ -551,15 +638,29 @@ export class TripApiService {
   async saveVendorDelivery(
     tripId: string,
     vendorId: string,
-    input: { broiler: number; broilerWeight: number; broilerRate: number; culls: number; cullsWeight: number; cullsRate: number; feed: number; feedWeight: number; feedRate: number; note: string },
+    input: { broiler: number; broilerWeight: number; broilerRate: number; culls: number; cullsWeight: number; cullsRate: number; feed: number; feedWeight: number; feedRate: number; note: string; orderLines?: Array<{ orderTypeId: number; quantity: number; weight: number; rate: number }> },
     existingId?: string
   ): Promise<string> {
     const sellingPartyId = this.parseId(vendorId);
-    const orders = await this.actualOrders(this.parseId(tripId), [
-      { kind: 'broiler', quantity: input.broiler, weight: input.broilerWeight, rate: input.broilerRate },
-      { kind: 'culls', quantity: input.culls, weight: input.cullsWeight, rate: input.cullsRate },
-      { kind: 'feed', quantity: input.feed, weight: input.feedWeight, rate: input.feedRate }
-    ]);
+    const parsedTripId = this.parseId(tripId);
+    const orders = input.orderLines?.length
+      ? input.orderLines
+          .filter((line) => line.quantity > 0 || line.weight > 0)
+          .map((line) => ({
+            tripId: parsedTripId,
+            orderTypeId: line.orderTypeId,
+            qty: line.quantity,
+            weight: line.weight,
+            rate: line.rate,
+            total: Math.round(line.weight * line.rate * 100) / 100,
+            isActive: true,
+            isDeleted: false
+          }))
+      : await this.actualOrders(parsedTripId, [
+          { kind: 'broiler', quantity: input.broiler, weight: input.broilerWeight, rate: input.broilerRate },
+          { kind: 'culls', quantity: input.culls, weight: input.cullsWeight, rate: input.cullsRate },
+          { kind: 'feed', quantity: input.feed, weight: input.feedWeight, rate: input.feedRate }
+        ]);
     const vendorDeliveryId = existingId
       ? this.parseId(existingId)
       : this.parseId(String((await firstValueFrom(this.http.post<{ id: number }>(`${this.baseUrl}/vendor-deliveries`, {
@@ -750,11 +851,16 @@ export class TripApiService {
     if (new Set(vendorIds).size !== vendorIds.length) throw new Error('Select each supplier only once per trip.');
     const buyingParties = input.vendorPickups.map((pickup) => {
       const party = this.selected(options.suppliers, pickup.vendorId, 'supplier');
-      return this.partyPayload(party, [
-        this.createOrder(pickup.broiler.quantity, pickup.broiler.weight, pickup.broiler.rate, options.orderTypeIds.broiler),
-        this.createOrder(pickup.culls.quantity, pickup.culls.weight, pickup.culls.rate, options.orderTypeIds.culls),
-        this.createOrder(pickup.feed.quantity, pickup.feed.weight, pickup.feed.rate, options.orderTypeIds.feed)
-      ]);
+      const orders = pickup.orderLines?.length
+        ? pickup.orderLines.map((line) =>
+            this.createOrder(line.quantity, line.weight, line.rate, line.orderTypeId)
+          )
+        : [
+            this.createOrder(pickup.broiler.quantity, pickup.broiler.weight, pickup.broiler.rate, options.orderTypeIds.broiler),
+            this.createOrder(pickup.culls.quantity, pickup.culls.weight, pickup.culls.rate, options.orderTypeIds.culls),
+            this.createOrder(pickup.feed.quantity, pickup.feed.weight, pickup.feed.rate, options.orderTypeIds.feed)
+          ];
+      return this.partyPayload(party, orders);
     });
     const deliveryInputs = input.vendorDeliveries ?? [];
     const deliveryIds = deliveryInputs.map((stop) => stop.vendorDestinationId);
@@ -763,11 +869,16 @@ export class TripApiService {
     }
     const sellingParties = deliveryInputs.map((stop) => {
       const party = this.selected(options.deliveryVendors, stop.vendorDestinationId, 'selling party');
-      return this.partyPayload(party, [
-        this.createOrder(stop.broilerQuantity, stop.broilerWeight, stop.broilerRate, options.orderTypeIds.broiler),
-        this.createOrder(stop.cullsQuantity, stop.cullsWeight, stop.cullsRate, options.orderTypeIds.culls),
-        this.createOrder(stop.feedQuantity, stop.feedWeight, stop.feedRate, options.orderTypeIds.feed)
-      ]);
+      const orders = stop.orderLines?.length
+        ? stop.orderLines.map((line) =>
+            this.createOrder(line.quantity, line.weight, line.rate, line.orderTypeId)
+          )
+        : [
+            this.createOrder(stop.broilerQuantity, stop.broilerWeight, stop.broilerRate, options.orderTypeIds.broiler),
+            this.createOrder(stop.cullsQuantity, stop.cullsWeight, stop.cullsRate, options.orderTypeIds.culls),
+            this.createOrder(stop.feedQuantity, stop.feedWeight, stop.feedRate, options.orderTypeIds.feed)
+          ];
+      return this.partyPayload(party, orders);
     });
     return {
       vehicle: this.vehiclePayload(vehicle),
@@ -861,20 +972,39 @@ export class TripApiService {
     };
   }
 
+  private mapOrderLines(orders: ApiOrder[]): Array<{ orderTypeId: number; quantity: number; weight: number; rate: number; total: number }> {
+    return (orders ?? [])
+      .filter((order) => order['isDeleted'] !== true)
+      .map((order) => ({
+        orderTypeId: Number(order.orderTypeId),
+        quantity: Number(order.qty ?? 0),
+        weight: Number(order.weight ?? 0),
+        rate: Number(order.rate ?? 0),
+        total: Number(order.total ?? 0)
+      }))
+      .filter((line) => Number.isSafeInteger(line.orderTypeId) && line.orderTypeId > 0 && (line.quantity > 0 || line.weight > 0));
+  }
+
   private mapPickup(party: ApiParty, orderNames: Map<number, OrderKind>): TripVendorPickup {
     const lines = this.mapOrders(party.order ?? [], orderNames);
+    const orderLines = this.mapOrderLines(party.order ?? []);
+    const total = orderLines.length
+      ? orderLines.reduce((sum, l) => sum + l.total, 0)
+      : lines.broiler.total + lines.culls.total + lines.feed.total;
     return {
       vendorId: String(party.id),
       vendorName: String(party.name ?? ''),
       broiler: lines.broiler,
       culls: lines.culls,
       feed: lines.feed,
-      total: lines.broiler.total + lines.culls.total + lines.feed.total
+      total,
+      ...(orderLines.length ? { orderLines } : {})
     };
   }
 
   private mapDestination(party: ApiParty, orderNames: Map<number, OrderKind>): TripRecord {
     const lines = this.mapOrders(party.order ?? [], orderNames);
+    const orderLines = this.mapOrderLines(party.order ?? []);
     return {
       _demoId: String(party.id),
       vendorDestinationId: String(party.id),
@@ -894,7 +1024,8 @@ export class TripApiService {
       orderedFeedWeight: lines.feed.weight ?? 0,
       feedRate: lines.feed.rate,
       feedTotal: lines.feed.total,
-      deliveryTotal: lines.broiler.total + lines.culls.total + lines.feed.total
+      deliveryTotal: lines.broiler.total + lines.culls.total + lines.feed.total,
+      ...(orderLines.length ? { orderLines: JSON.stringify(orderLines) } : {})
     };
   }
 
@@ -919,15 +1050,31 @@ export class TripApiService {
 
   private actualPickupRecord(pickup: ApiSupplierPickup, orderNames: Map<number, OrderKind>): TripRecord {
     const orders = this.mapOrders(pickup.actualOrders ?? [], orderNames);
-    return this.actualOrderRecord(String(pickup.id ?? ''), String(pickup.buyingParty?.id ?? pickup.buyingPartyId ?? ''), String(pickup.buyingParty?.name ?? ''), orders, String(pickup.note ?? ''));
+    const orderLines = this.mapOrderLines(pickup.actualOrders ?? []);
+    const base = this.actualOrderRecord(String(pickup.id ?? ''), String(pickup.buyingParty?.id ?? pickup.buyingPartyId ?? ''), String(pickup.buyingParty?.name ?? ''), orders, String(pickup.note ?? ''));
+    if (orderLines.length) {
+      const linesTotal = orderLines.reduce((sum, l) => sum + l.total, 0);
+      base['total'] = linesTotal;
+      base['deliveryTotal'] = linesTotal;
+      base['orderLines'] = JSON.stringify(orderLines);
+    }
+    return base;
   }
 
   private actualDeliveryRecord(delivery: ApiVendorDelivery, orderNames: Map<number, OrderKind>): TripRecord {
     const orders = this.mapOrders(delivery.actualOrders ?? [], orderNames);
-    return {
+    const orderLines = this.mapOrderLines(delivery.actualOrders ?? []);
+    const base: TripRecord = {
       ...this.actualOrderRecord(String(delivery.id ?? ''), String(delivery.sellingParty?.id ?? ''), String(delivery.sellingParty?.name ?? ''), orders, String(delivery.note ?? '')),
       deliveredAt: String(delivery.createDate ?? '')
     };
+    if (orderLines.length) {
+      const linesTotal = orderLines.reduce((sum, l) => sum + l.total, 0);
+      base['total'] = linesTotal;
+      base['deliveryTotal'] = linesTotal;
+      base['orderLines'] = JSON.stringify(orderLines);
+    }
+    return base;
   }
 
   private actualOrderRecord(id: string, partyId: string, partyName: string, orders: Record<OrderKind, { quantity: number; weight: number; rate: number; total: number }>, note: string): TripRecord {
@@ -989,9 +1136,6 @@ export class TripApiService {
     const ids = {} as Record<OrderKind, number>;
     for (const [id, kind] of this.getOrderTypeNames(orderTypes.filter(this.isActive))) {
       ids[kind] = id;
-    }
-    if (!ids.broiler || !ids.culls || !ids.feed) {
-      throw new Error('Configure active backend order types for Broiler, Culls, and Feed before creating trips.');
     }
     return ids;
   }

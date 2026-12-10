@@ -83,7 +83,8 @@ export class AppComponent {
       links: [
         { label: 'Sundry Creditors', path: '/people-logistics/buying-parties', icon: 'suppliers' },
         { label: 'Sundry Debtors', path: '/people-logistics/selling-parties', icon: 'customers' },
-        { label: 'Vehicles', path: '/people-logistics/vehicles', icon: 'fleet' }
+        { label: 'Vehicles', path: '/people-logistics/vehicles', icon: 'fleet' },
+        { label: 'Order types', path: '/people-logistics/order-types', icon: 'orders' }
       ]
     },
     {

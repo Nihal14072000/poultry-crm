@@ -14,11 +14,32 @@ import { TripApiService } from '../../../common/services/trip-api.service';
 import { ExpenseApiService, ExpenseRecord } from '../../../common/services/expenses-api.service';
 import { ToastService } from '../../../common/services/toast.service';
 
+interface SupplierReceiptLine {
+  orderTypeId: number;
+  name: string;
+  plannedQty: number;
+  plannedWeight: number;
+  plannedRate: number;
+  plannedTotal: number;
+  quantity: number | null;
+  weight: number | null;
+  rate: number | null;
+}
+
+interface DeliveryOrderLineForm {
+  orderTypeId: number;
+  name: string;
+  quantity: number;
+  weight: number;
+  rate: number;
+}
+
 interface SupplierReceiptForm {
   vendorId: string; vendorName: string;
   broiler: number | null; broilerWeight: number | null; broilerRate: number | null;
   culls: number | null; cullsWeight: number | null; cullsRate: number | null;
   feed: number | null; feedWeight: number | null; feedRate: number | null; reason: string;
+  lines: SupplierReceiptLine[];
 }
 
 @Component({
@@ -63,6 +84,7 @@ export class TripDeliveriesComponent implements OnInit {
   activePickupVendorId = '';
   loadedBroiler = 0;
   loadedCulls = 0;
+  loadedBirdsCount = 0;
   mortalities: TripRecord[] = [];
   loading = true;
   saving = false;
@@ -83,6 +105,8 @@ export class TripDeliveriesComponent implements OnInit {
   feed = 0;
   feedWeight = 0;
   feedRate = 0;
+  deliveryLines: DeliveryOrderLineForm[] = [];
+  orderTypeNames = new Map<number, string>();
   remarks = '';
   reason = '';
   mortalityQuantity = 0;
@@ -126,12 +150,48 @@ export class TripDeliveriesComponent implements OnInit {
         ]);
         this.trip = data.trip; this.destinations = data.destinations; this.deliveries = data.deliveries; this.mortalities = data.mortalities;
         this.supplierPickups = data.supplierPickups; this.supplierReceipts = data.supplierReceipts;
+        this.orderTypeNames = new Map((data.orderTypes ?? []).map((ot) => [Number(ot.id), ot.name]));
         this.tripPayments = payments;
         this.tripExpenses = data.expenses;
         this.allSuppliers = suppliersDirectory.filter((party) => this.isAvailablePaymentParty(party)) as TripRecord[];
         this.allDeliveryVendors = deliveryVendorsDirectory.filter((party) => this.isAvailablePaymentParty(party)) as TripRecord[];
         this.supplierReceiptForms = data.supplierPickups.map((pickup) => {
           const receipt = data.supplierReceipts.find((record) => String(record['vendorId'] ?? '') === pickup.vendorId);
+          const actualLinesMap = new Map(
+            this.parseOrderLines(receipt?.['orderLines']).map((l) => [Number(l.orderTypeId), l])
+          );
+          const lines: SupplierReceiptLine[] = (pickup.orderLines?.length)
+            ? pickup.orderLines.map((plannedLine) => {
+                const otId = Number(plannedLine.orderTypeId);
+                const actualLine = actualLinesMap.get(otId);
+                const pQty = this.number(plannedLine.quantity);
+                const pWeight = this.number(plannedLine.weight);
+                const pRate = this.number(plannedLine.rate);
+                return {
+                  orderTypeId: otId,
+                  name: plannedLine.orderTypeName || this.orderTypeName(otId),
+                  plannedQty: pQty,
+                  plannedWeight: pWeight,
+                  plannedRate: pRate,
+                  plannedTotal: Math.round(pWeight * pRate * 100) / 100,
+                  quantity: actualLine ? this.number(actualLine.quantity) : 0,
+                  weight: actualLine ? this.number(actualLine.weight) : 0,
+                  rate: actualLine ? this.number(actualLine.rate) : pRate
+                };
+              })
+            : (['broiler', 'culls', 'feed'] as const)
+                .filter((kind) => pickup[kind].quantity > 0 || (pickup[kind].weight ?? 0) > 0)
+                .map((kind, idx) => ({
+                  orderTypeId: -(idx + 1),
+                  name: kind === 'broiler' ? 'Broiler' : kind === 'culls' ? 'Culls' : `Feed (${this.trip?.['feedUnit'] ?? ''})`,
+                  plannedQty: this.number(pickup[kind].quantity),
+                  plannedWeight: this.number(pickup[kind].weight),
+                  plannedRate: this.number(pickup[kind].rate),
+                  plannedTotal: this.number(pickup[kind].total),
+                  quantity: receipt ? this.number(receipt[`${kind}Quantity`]) : 0,
+                  weight: receipt ? this.number(receipt[`${kind}Weight`]) : 0,
+                  rate: receipt ? this.number(receipt[`${kind}Rate`]) : this.number(pickup[kind].rate)
+                }));
           return {
             vendorId: pickup.vendorId, vendorName: pickup.vendorName,
             broiler: receipt ? this.number(receipt['broilerQuantity']) : 0,
@@ -143,10 +203,12 @@ export class TripDeliveriesComponent implements OnInit {
             feed: receipt ? this.number(receipt['feedQuantity']) : 0,
             feedWeight: receipt ? this.number(receipt['feedWeight']) : 0,
             feedRate: receipt ? this.number(receipt['feedRate']) : this.number(pickup.feed.rate),
-            reason: String(receipt?.['reason'] ?? '')
+            reason: String(receipt?.['reason'] ?? ''),
+            lines
           };
         });
         this.loadedBroiler = data.loadedBroiler; this.loadedCulls = data.loadedCulls;
+        this.loadedBirdsCount = data.loadedBirds;
       } else {
         await this.loadDeliveryTripsPage(0, true);
       }
@@ -542,6 +604,11 @@ export class TripDeliveriesComponent implements OnInit {
   }
   changePaymentType(): void { this.paymentPartyId = ''; }
   entrySales(): number {
+    if (this.deliveryLines.length) {
+      return this.deliveryLines.reduce(
+        (sum, line) => sum + this.number(line.weight) * this.number(line.rate), 0
+      );
+    }
     return this.number(this.broilerWeight) * this.number(this.broilerRate) +
       this.number(this.cullsWeight) * this.number(this.cullsRate) +
       this.number(this.feedWeight) * this.number(this.feedRate);
@@ -598,14 +665,20 @@ export class TripDeliveriesComponent implements OnInit {
     const weight = this.deliveredWeight(destinationId, kind);
     return weight > 0 ? this.deliveryLineSales(destinationId, kind) / weight : 0;
   }
+  get canExpandDestinationDetails(): boolean {
+    return this.auth.currentUser?.role !== 'Supervisor';
+  }
   isDestinationExpanded(destinationId: string): boolean {
-    return this.expandedDestinationIds.has(destinationId) || this.activeOrderId === destinationId;
+    return (this.canExpandDestinationDetails && this.expandedDestinationIds.has(destinationId)) ||
+      this.activeOrderId === destinationId;
   }
   get allDestinationsExpanded(): boolean {
-    return this.destinations.length > 0 &&
+    return this.canExpandDestinationDetails &&
+      this.destinations.length > 0 &&
       this.destinations.every((destination) => this.expandedDestinationIds.has(this.id(destination)));
   }
   toggleAllDestinationDetails(): void {
+    if (!this.canExpandDestinationDetails) return;
     if (this.allDestinationsExpanded) {
       this.expandedDestinationIds.clear();
       return;
@@ -613,26 +686,86 @@ export class TripDeliveriesComponent implements OnInit {
     this.destinations.forEach((destination) => this.expandedDestinationIds.add(this.id(destination)));
   }
   toggleDestinationDetails(destinationId: string): void {
+    if (!this.canExpandDestinationDetails) return;
     if (this.isDestinationExpanded(destinationId)) this.expandedDestinationIds.delete(destinationId);
     else this.expandedDestinationIds.add(destinationId);
   }
+  private isFeedOrderType(orderTypeId: number): boolean {
+    return (this.orderTypeNames.get(Number(orderTypeId)) ?? '').trim().toLowerCase().includes('feed');
+  }
+
+  private destinationPlannedBirdQty(destination: TripRecord): number {
+    const plannedLines = this.parseOrderLines(destination['orderLines']);
+    if (plannedLines.length) {
+      return plannedLines.reduce((sum, l) => this.isFeedOrderType(l.orderTypeId) ? sum : sum + l.quantity, 0);
+    }
+    return this.number(destination['orderedBroiler']) + this.number(destination['orderedCulls']);
+  }
+
+  private destinationDeliveredBirdQty(destinationId: string): number {
+    const destEntries = this.entries(destinationId);
+    const hasOrderLines = destEntries.some((e) => this.parseOrderLines(e['orderLines']).length > 0);
+    if (hasOrderLines) {
+      return destEntries.reduce((sum, entry) =>
+        sum + this.parseOrderLines(entry['orderLines']).reduce((lSum, l) =>
+          this.isFeedOrderType(l.orderTypeId) ? lSum : lSum + l.quantity, 0), 0);
+    }
+    return this.delivered(destinationId, 'broiler') + this.delivered(destinationId, 'culls');
+  }
+
   remaining(destination: TripRecord): string {
-    const plannedBirds = this.number(destination['orderedBroiler']) + this.number(destination['orderedCulls']);
-    const amount = plannedBirds - this.delivered(this.id(destination), 'broiler') - this.delivered(this.id(destination), 'culls');
-    return amount < 0 ? `${Math.abs(amount)} excess` : `${amount} remaining`;
+    const plannedBirds = this.destinationPlannedBirdQty(destination);
+    const amount = plannedBirds - this.destinationDeliveredBirdQty(this.id(destination));
+    if (amount === 0) return '0';
+    return amount < 0 ? `${Math.abs(amount)} excess` : `${amount} less`;
   }
   deliveredBroilerTotal(): number { return this.deliveries.reduce((sum, item) => sum + this.number(item['broiler']), 0); }
   deliveredCullsTotal(): number { return this.deliveries.reduce((sum, item) => sum + this.number(item['culls']), 0); }
   deliveredFeedTotal(): number { return this.deliveries.reduce((sum, item) => sum + this.number(item['feed']), 0); }
-  totalDelivered(): number { return this.deliveredBroilerTotal() + this.deliveredCullsTotal(); }
-  totalLoaded(): number { return this.loadedBroiler + this.loadedCulls; }
+  totalDelivered(): number {
+    return this.deliveries.reduce((sum, item) => {
+      const lines = this.parseOrderLines(item['orderLines']);
+      if (lines.length) {
+        return sum + lines.reduce((lSum, l) => this.isFeedOrderType(l.orderTypeId) ? lSum : lSum + l.quantity, 0);
+      }
+      return sum + this.number(item['broiler']) + this.number(item['culls']);
+    }, 0);
+  }
+  totalLoaded(): number { return this.loadedBirdsCount || (this.loadedBroiler + this.loadedCulls); }
   totalMortality(): number { return this.mortalities.reduce((sum, record) => sum + this.number(record['quantity']), 0); }
+  formatRecordedAt(value: unknown): string {
+    const raw = String(value ?? '').trim();
+    if (!raw) return '—';
+    const normalized = raw.replace(/(\.\d{3})\d+/, '$1');
+    const date = new Date(normalized);
+    if (Number.isNaN(date.getTime())) return raw;
+    const dd = String(date.getDate()).padStart(2, '0');
+    const mm = String(date.getMonth() + 1).padStart(2, '0');
+    const yyyy = date.getFullYear();
+    const hours24 = date.getHours();
+    const period = hours24 >= 12 ? 'pm' : 'am';
+    const hh = String(hours24 % 12 || 12).padStart(2, '0');
+    const min = String(date.getMinutes()).padStart(2, '0');
+    return `${yyyy}-${mm}-${dd}, ${hh}:${min} ${period}`;
+  }
   totalLoadedWeight(): number { return this.supplierReceipts.reduce((sum, receipt) => sum + this.number(receipt['broilerWeight']) + this.number(receipt['cullsWeight']), 0); }
   totalActualSupplierWeight(): number {
-    return this.supplierReceipts.reduce((sum, receipt) => sum + this.number(receipt['broilerWeight']) + this.number(receipt['cullsWeight']) + this.number(receipt['feedWeight']), 0);
+    return this.supplierReceipts.reduce((sum, receipt) => {
+      const lines = this.parseOrderLines(receipt['orderLines']);
+      if (lines.length) {
+        return sum + lines.reduce((lSum, l) => lSum + l.weight, 0);
+      }
+      return sum + this.number(receipt['broilerWeight']) + this.number(receipt['cullsWeight']) + this.number(receipt['feedWeight']);
+    }, 0);
   }
   totalActualVendorDeliveryWeight(): number {
-    return this.deliveries.reduce((sum, delivery) => sum + this.number(delivery['broilerWeight']) + this.number(delivery['cullsWeight']) + this.number(delivery['feedWeight']), 0);
+    return this.deliveries.reduce((sum, delivery) => {
+      const lines = this.parseOrderLines(delivery['orderLines']);
+      if (lines.length) {
+        return sum + lines.reduce((lSum, l) => lSum + l.weight, 0);
+      }
+      return sum + this.number(delivery['broilerWeight']) + this.number(delivery['cullsWeight']) + this.number(delivery['feedWeight']);
+    }, 0);
   }
   allSupplierReceiptsSaved(): boolean { return this.supplierReceiptForms.length > 0 && this.supplierReceiptForms.every((form) => !!this.supplierReceipt(form.vendorId)); }
   proposedLoadedBroiler(): number { return this.supplierPickups.reduce((sum, pickup) => sum + pickup.broiler.quantity, 0); }
@@ -642,6 +775,104 @@ export class TripDeliveriesComponent implements OnInit {
   actualFeedQuantity(): number { return this.supplierReceipts.reduce((sum, receipt) => sum + this.number(receipt['feedQuantity']), 0); }
   plannedSupplier(vendorId: string): TripVendorPickup | undefined { return this.supplierPickups.find((pickup) => pickup.vendorId === vendorId); }
   supplierReceipt(vendorId: string): TripRecord | undefined { return this.supplierReceipts.find((receipt) => String(receipt['vendorId'] ?? '') === vendorId); }
+  orderTypeName(orderTypeId: number): string {
+    return this.orderTypeNames.get(Number(orderTypeId)) ?? `Order #${orderTypeId}`;
+  }
+
+  private parseOrderLines(raw: unknown): Array<{ orderTypeId: number; quantity: number; weight: number; rate: number; total: number }> {
+    let parsed: unknown = raw;
+    if (typeof raw === 'string') {
+      try { parsed = JSON.parse(raw); } catch { return []; }
+    }
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .map((item) => {
+        const record = item as Record<string, unknown>;
+        return {
+          orderTypeId: Number(record['orderTypeId']),
+          quantity: this.number(record['quantity']),
+          weight: this.number(record['weight']),
+          rate: this.number(record['rate']),
+          total: this.number(record['total']) || Math.round(this.number(record['weight']) * this.number(record['rate']) * 100) / 100
+        };
+      })
+      .filter((line) => Number.isSafeInteger(line.orderTypeId) && line.orderTypeId > 0);
+  }
+
+  supplierLineActualSummary(form: SupplierReceiptForm, line: SupplierReceiptLine): string {
+    const receipt = this.supplierReceipt(form.vendorId);
+    const actualLine = this.parseOrderLines(receipt?.['orderLines']).find((l) => l.orderTypeId === line.orderTypeId);
+    const qty = actualLine ? actualLine.quantity : 0;
+    const wt = actualLine ? actualLine.weight : 0;
+    const total = actualLine ? actualLine.total : 0;
+    const base = `${qty} · ${wt} kg`;
+    return this.canViewPickupFinancials ? `${base} · ₹${total.toFixed(2)}` : base;
+  }
+
+  destinationPlannedLines(destination: TripRecord): Array<{ orderTypeId: number; name: string; quantity: number; weight: number; rate: number; total: number }> {
+    const parsed = this.parseOrderLines(destination['orderLines']);
+    if (parsed.length) {
+      return parsed.map((line) => ({
+        ...line,
+        name: this.orderTypeName(line.orderTypeId)
+      }));
+    }
+    return ([
+      { key: 'broiler', name: 'Broiler', q: 'orderedBroiler', w: 'orderedBroilerWeight', r: 'broilerRate', t: 'broilerTotal', id: -1 },
+      { key: 'culls', name: 'Culls', q: 'orderedCulls', w: 'orderedCullsWeight', r: 'cullsRate', t: 'cullsTotal', id: -2 },
+      { key: 'feed', name: `Feed (${this.trip?.['feedUnit'] ?? ''})`, q: 'orderedFeed', w: 'orderedFeedWeight', r: 'feedRate', t: 'feedTotal', id: -3 }
+    ] as const)
+      .filter((spec) => this.number(destination[spec.q]) > 0 || this.number(destination[spec.w]) > 0)
+      .map((spec) => ({
+        orderTypeId: spec.id,
+        name: spec.name,
+        quantity: this.number(destination[spec.q]),
+        weight: this.number(destination[spec.w]),
+        rate: this.number(destination[spec.r]),
+        total: this.number(destination[spec.t])
+      }));
+  }
+
+  destinationActualLines(destination: TripRecord): Array<{ orderTypeId: number; name: string; quantity: number; weight: number; rate: number; total: number }> {
+    const destId = this.id(destination);
+    const destEntries = this.entries(destId);
+    const planned = this.destinationPlannedLines(destination);
+    const actualByType = new Map<number, { quantity: number; weight: number; total: number }>();
+    for (const entry of destEntries) {
+      for (const line of this.parseOrderLines(entry['orderLines'])) {
+        const curr = actualByType.get(line.orderTypeId) ?? { quantity: 0, weight: 0, total: 0 };
+        curr.quantity += line.quantity;
+        curr.weight += line.weight;
+        curr.total += line.total;
+        actualByType.set(line.orderTypeId, curr);
+      }
+    }
+    if (actualByType.size > 0 || planned.every((p) => p.orderTypeId > 0)) {
+      return planned.map((p) => {
+        const agg = actualByType.get(p.orderTypeId) ?? { quantity: 0, weight: 0, total: 0 };
+        return {
+          orderTypeId: p.orderTypeId,
+          name: p.name,
+          quantity: agg.quantity,
+          weight: agg.weight,
+          rate: agg.weight > 0 ? agg.total / agg.weight : 0,
+          total: agg.total
+        };
+      });
+    }
+    return planned.map((p) => {
+      const kind = p.orderTypeId === -1 ? 'broiler' : p.orderTypeId === -2 ? 'culls' : 'feed';
+      return {
+        orderTypeId: p.orderTypeId,
+        name: p.name,
+        quantity: this.delivered(destId, kind),
+        weight: this.deliveredWeight(destId, kind),
+        rate: this.deliveryLineRate(destId, kind),
+        total: this.deliveryLineSales(destId, kind)
+      };
+    });
+  }
+
   supplierActualSummary(vendorId: string, kind: 'broiler' | 'culls' | 'feed'): string {
     const receipt = this.supplierReceipt(vendorId);
     const base = `${this.number(receipt?.[`${kind}Quantity`])} · ${this.number(receipt?.[`${kind}Weight`])} kg`;
@@ -694,6 +925,12 @@ export class TripDeliveriesComponent implements OnInit {
     return Math.max(0, this.actualSupplierCost() - this.totalSupplierPaymentsMade());
   }
   supplierReceiptEntryCost(form: SupplierReceiptForm): number {
+    if (form.lines?.length) {
+      return form.lines.reduce((sum, line) => {
+        const rate = this.canEditActualRates ? this.number(line.rate) : this.number(line.plannedRate);
+        return sum + this.number(line.weight) * rate;
+      }, 0);
+    }
     const planned = this.plannedSupplier(form.vendorId);
     const broilerRate = this.canEditActualRates ? this.number(form.broilerRate) : this.number(planned?.broiler.rate);
     const cullsRate = this.canEditActualRates ? this.number(form.cullsRate) : this.number(planned?.culls.rate);
@@ -714,8 +951,8 @@ export class TripDeliveriesComponent implements OnInit {
   destinationStatus(destination: TripRecord): string {
     const id = this.id(destination); const destinationEntries = this.entries(id); const count = destinationEntries.length;
     if (!count) return 'Pending';
-    const deliveredBirds = this.delivered(id, 'broiler') + this.delivered(id, 'culls');
-    const plannedBirds = Number(destination['orderedBroiler'] ?? 0) + Number(destination['orderedCulls'] ?? 0);
+    const deliveredBirds = this.destinationDeliveredBirdQty(id);
+    const plannedBirds = this.destinationPlannedBirdQty(destination);
     if (deliveredBirds >= plannedBirds) return 'Delivered';
     return count > 1 ? 'Partially Delivered' : 'In Progress';
   }
@@ -730,6 +967,13 @@ export class TripDeliveriesComponent implements OnInit {
     this.broiler = 0; this.broilerWeight = 0; this.broilerRate = this.number(order['broilerRate']);
     this.culls = 0; this.cullsWeight = 0; this.cullsRate = this.number(order['cullsRate']);
     this.feed = 0; this.feedWeight = 0; this.feedRate = this.number(order['feedRate']);
+    this.deliveryLines = this.destinationPlannedLines(order).map((line) => ({
+      orderTypeId: line.orderTypeId,
+      name: line.name,
+      quantity: 0,
+      weight: 0,
+      rate: line.rate
+    }));
     this.remarks = ''; this.reason = ''; this.error = '';
   }
   editActualDelivery(delivery: TripRecord): void {
@@ -755,11 +999,25 @@ export class TripDeliveriesComponent implements OnInit {
     this.feed = this.number(delivery['feed']);
     this.feedWeight = this.number(delivery['feedWeight']);
     this.feedRate = this.number(delivery['feedRate']);
+    const dest = this.currentDestination;
+    const actualByType = new Map(this.parseOrderLines(delivery['orderLines']).map((l) => [l.orderTypeId, l]));
+    this.deliveryLines = dest
+      ? this.destinationPlannedLines(dest).map((line) => {
+          const actual = actualByType.get(line.orderTypeId);
+          return {
+            orderTypeId: line.orderTypeId,
+            name: line.name,
+            quantity: actual ? actual.quantity : 0,
+            weight: actual ? actual.weight : 0,
+            rate: actual ? actual.rate : line.rate
+          };
+        })
+      : [];
     this.reason = '';
     this.remarks = String(delivery['remarks'] ?? delivery['reason'] ?? '');
     this.error = '';
   }
-  cancelEntry(): void { this.activeOrderId = ''; this.editingDeliveryId = ''; }
+  cancelEntry(): void { this.activeOrderId = ''; this.editingDeliveryId = ''; this.deliveryLines = []; }
   async startTrip(): Promise<void> {
     if (!this.trip || !this.canStartTrip || this.saving) return;
     this.saving = true; this.error = '';
@@ -783,11 +1041,23 @@ export class TripDeliveriesComponent implements OnInit {
     try {
       const tripId = this.id(this.trip);
       const editing = !!this.editingDeliveryId;
+      const hasPositiveOrderLines = this.deliveryLines.some((l) => l.orderTypeId > 0);
       const deliveryId = await this.service.saveDelivery(tripId, this.activeOrderId, {
         broiler: Number(this.broiler), broilerWeight: Number(this.broilerWeight), broilerRate: Number(this.broilerRate),
         culls: Number(this.culls), cullsWeight: Number(this.cullsWeight), cullsRate: Number(this.cullsRate),
         feed: Number(this.feed), feedWeight: Number(this.feedWeight), feedRate: Number(this.feedRate),
-        remarks: this.remarks, reason: this.reason
+        remarks: this.remarks, reason: this.reason,
+        ...(hasPositiveOrderLines ? {
+          orderLines: this.deliveryLines
+            .filter((l) => l.orderTypeId > 0)
+            .map((l) => ({
+              orderTypeId: l.orderTypeId,
+              orderTypeName: l.name,
+              quantity: Number(l.quantity ?? 0),
+              weight: Number(l.weight ?? 0),
+              rate: Number(l.rate ?? 0)
+            }))
+        } : {})
       }, this.pendingPickupIds(), this.pendingDeliveryIds(), this.editingDeliveryId || undefined);
       deliverySaved = true;
       if (!editing && !this.pendingVendorDeliveryIds.includes(deliveryId)) this.pendingVendorDeliveryIds.push(deliveryId);
@@ -946,6 +1216,7 @@ export class TripDeliveriesComponent implements OnInit {
     this.saving = true; this.error = '';
     try {
       const tripId = this.id(this.trip);
+      const hasOrderLines = form.lines.some((l) => l.orderTypeId > 0);
       const pickupId = await this.service.saveSupplierPickup(tripId, form.vendorId, {
         broiler: Number(form.broiler ?? 0), broilerWeight: Number(form.broilerWeight ?? 0),
         culls: Number(form.culls ?? 0), cullsWeight: Number(form.cullsWeight ?? 0),
@@ -955,7 +1226,18 @@ export class TripDeliveriesComponent implements OnInit {
           cullsRate: Number(form.cullsRate ?? 0),
           feedRate: Number(form.feedRate ?? 0)
         } : {}),
-        reason: form.reason
+        reason: form.reason,
+        ...(hasOrderLines ? {
+          orderLines: form.lines
+            .filter((l) => l.orderTypeId > 0)
+            .map((l) => ({
+              orderTypeId: l.orderTypeId,
+              orderTypeName: l.name,
+              quantity: Number(l.quantity ?? 0),
+              weight: Number(l.weight ?? 0),
+              rate: Number(this.canEditActualRates ? (l.rate ?? 0) : l.plannedRate)
+            }))
+        } : {})
       }, this.pendingPickupIds());
       this.pendingSupplierPickupIds[form.vendorId] = pickupId;
       this.persistPendingSupplierPickups(tripId);
