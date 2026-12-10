@@ -6,6 +6,7 @@ import { TripRecord, TripVendorPickup } from '../../../common/models/trip.model'
 import { TripApiService } from '../../../common/services/trip-api.service';
 import { StatusPillPipe } from '../../../common/pipes/status-pill.pipe';
 import { SessionAuthService } from '../../../common/services/session-auth.service';
+import { RolePermissionService } from '../../../common/services/role-permission.service';
 
 @Component({
   selector: 'app-trip-details',
@@ -28,15 +29,20 @@ export class TripDetailsComponent implements OnInit {
   constructor(
     private readonly route: ActivatedRoute,
     private readonly tripService: TripApiService,
-    private readonly auth: SessionAuthService
+    private readonly auth: SessionAuthService,
+    private readonly rolePermissions: RolePermissionService
   ) {}
+
+  get canOpenDeliveries(): boolean {
+    return this.rolePermissions.canAccessRoute('deliveries');
+  }
 
   get canViewPickupFinancials(): boolean {
     return !['Booker', 'Supervisor'].includes(this.auth.currentUser?.role ?? '');
   }
 
   get canViewDestinationRates(): boolean {
-    return ['Organization Admin', 'Booker'].includes(this.auth.currentUser?.role ?? '');
+    return this.auth.currentUser?.role === 'Organization Admin';
   }
 
   async ngOnInit(): Promise<void> {
