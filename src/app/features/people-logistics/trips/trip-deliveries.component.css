@@ -45,6 +45,7 @@ thead th { color:#4a504b; font-size:9px; letter-spacing:.4px; white-space:nowrap
 .destination-summary-row:focus-visible { outline:2px solid #315f45; outline-offset:-2px; }
 .destination-disclosure-icon { display:block; height:9px; transform:rotate(180deg); transition:transform .15s ease; width:9px; }
 .destination-disclosure-icon.expanded { transform:rotate(0); }
+.destination-actual-amount { color:#315f45; display:inline-block; font-size:9px; font-weight:600; margin-left:6px; }
 .destination-expanded { padding:14px; }
 .destination-expanded-heading { align-items:center; display:flex; gap:12px; justify-content:space-between; }
 .destination-expanded-heading strong { color:#405047; display:block; font-size:11px; }
@@ -53,9 +54,12 @@ thead th { color:#4a504b; font-size:9px; letter-spacing:.4px; white-space:nowrap
 .destination-expanded-sections { display:grid; gap:12px; grid-template-columns:repeat(2,minmax(0,1fr)); margin-top:12px; }
 .destination-expanded-section { background:#f8faf7; border:1px solid #e8ede6; border-radius:6px; min-width:0; padding:12px; }
 .destination-expanded-section h3 { color:#536157; font-size:10px; margin:0 0 8px; }
-.destination-line-grid { display:grid; grid-template-columns:minmax(82px,1.1fr) repeat(3,minmax(64px,1fr)) minmax(88px,1.2fr); min-width:400px; }
+.destination-line-grid { display:grid; grid-template-columns:minmax(90px,1.2fr) repeat(2,minmax(64px,1fr)); min-width:260px; }
+.destination-line-grid.has-rates { grid-template-columns:minmax(82px,1.1fr) repeat(3,minmax(64px,1fr)) minmax(88px,1.2fr); min-width:400px; }
+.destination-line-header { color:#4a504b; font-size:8px !important; font-weight:700; letter-spacing:.4px; }
 .destination-line-grid > * { border-bottom:1px solid #f0f2ef; font-size:9px; padding:5px 4px; white-space:nowrap; }
-.destination-line-total { grid-column:span 4; }
+.destination-line-total { grid-column:span 2; }
+.destination-line-grid.has-rates .destination-line-total { grid-column:span 4; }
 .destination-line-total,.destination-line-total + strong { background:#f8faf7; border-bottom:0; color:#34443a; font-weight:700; }
 td strong,td small { display:block; }
 td small { color:#879289; margin-top:3px; }

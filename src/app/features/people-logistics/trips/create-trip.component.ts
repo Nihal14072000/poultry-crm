@@ -15,8 +15,18 @@ import { firstValueFrom } from 'rxjs';
 
 type PickupKind = 'broiler' | 'culls' | 'feed';
 
+interface PickupOrderLineForm {
+  key: number;
+  orderTypeId: number | null;
+  quantity: number | null;
+  weight: number | null;
+  rate: number | null;
+}
+
 interface VendorPickupForm extends VendorPickupInput {
   key: number;
+  lines: PickupOrderLineForm[];
+  nextLineKey: number;
 }
 
 interface VendorDeliveryForm extends VendorDeliveryInput {
@@ -26,6 +36,8 @@ interface VendorDeliveryForm extends VendorDeliveryInput {
   feedQuantity: number | null;
   feedWeight: number | null;
   feedRate: number | null;
+  lines: PickupOrderLineForm[];
+  nextLineKey: number;
 }
 
 interface TripFormDraft {
@@ -72,19 +84,26 @@ function isTripFormDraft(value: unknown): value is TripFormDraft {
   return value['vendorPickups'].every(isPickup) && value['deliveryStops'].every(isDelivery);
 }
 
-function emptyPickup(key: number): VendorPickupForm {
+function emptyPickupLine(key: number, orderTypeId: number | null = null): PickupOrderLineForm {
+  return { key, orderTypeId, quantity: null, weight: null, rate: null };
+}
+
+function emptyPickup(key: number, defaultOrderTypeId: number | null = null): VendorPickupForm {
   return {
     key,
     vendorId: '',
     broiler: { quantity: null, weight: null, rate: null },
     culls: { quantity: null, weight: null, rate: null },
-    feed: { quantity: null, weight: null, rate: null }
+    feed: { quantity: null, weight: null, rate: null },
+    lines: [emptyPickupLine(1, defaultOrderTypeId)],
+    nextLineKey: 2
   };
 }
 
-function emptyDeliveryStop(key: number): VendorDeliveryForm {
+function emptyDeliveryStop(key: number, defaultOrderTypeId: number | null = null): VendorDeliveryForm {
   return { key, vendorDestinationId: '', broilerQuantity: null, broilerWeight: null, broilerRate: null,
-    cullsQuantity: null, cullsWeight: null, cullsRate: null, feedQuantity: null, feedWeight: null, feedRate: null };
+    cullsQuantity: null, cullsWeight: null, cullsRate: null, feedQuantity: null, feedWeight: null, feedRate: null,
+    lines: [emptyPickupLine(1, defaultOrderTypeId)], nextLineKey: 2 };
 }
 
 function today(): string {
@@ -116,6 +135,8 @@ export class CreateTripComponent implements OnInit {
   route = '';
   tripDate = today();
   feedUnit = '';
+  activeOrderTypes: Array<{ id: number; name: string }> = [];
+  private orderTypesById = new Map<number, { id: number; name: string }>();
   editTripId = '';
   vendorPickups: VendorPickupForm[] = [emptyPickup(1)];
   loading = true;
@@ -156,6 +177,17 @@ export class CreateTripComponent implements OnInit {
       this.vendors = options.suppliers;
       this.supervisors = options.supervisors;
       this.deliveryVendors = options.deliveryVendors;
+      this.activeOrderTypes = (options.orderTypes ?? []).length
+        ? [...(options.orderTypes ?? [])]
+        : [
+            { id: options.orderTypeIds.broiler, name: 'Broiler' },
+            { id: options.orderTypeIds.culls, name: 'Culls' },
+            { id: options.orderTypeIds.feed, name: 'Feed' }
+          ].filter((ot) => Number.isFinite(ot.id) && ot.id > 0).sort((a, b) => a.name.localeCompare(b.name));
+      this.orderTypesById = new Map(
+        ((options.allOrderTypes ?? []).length ? (options.allOrderTypes ?? []) : this.activeOrderTypes)
+          .map((ot) => [Number(ot.id), { id: Number(ot.id), name: ot.name }])
+      );
       this.savedRoutes = [...new Set(options.trips
         .filter((record) => this.rolePermissions.canAccessRecord('trips', record))
         .map((record) => String(record['route'] ?? '').trim())
@@ -183,26 +215,71 @@ export class CreateTripComponent implements OnInit {
           this.deliveryStops = Array.isArray(savedStops) && savedStops.length
             ? savedStops.map((item, index) => {
               const stop = item as Record<string, unknown>;
-              return { key: index + 1, vendorDestinationId: String(stop['vendorDestinationId'] ?? ''),
+              const form: VendorDeliveryForm = { key: index + 1, vendorDestinationId: String(stop['vendorDestinationId'] ?? ''),
                 broilerQuantity: Number(stop['orderedBroiler'] ?? 0), broilerWeight: Number(stop['orderedBroilerWeight'] ?? 0),
                 broilerRate: Number(stop['broilerRate'] ?? 0), cullsQuantity: Number(stop['orderedCulls'] ?? 0),
                 cullsWeight: Number(stop['orderedCullsWeight'] ?? 0), cullsRate: Number(stop['cullsRate'] ?? 0),
                 feedQuantity: Number(stop['orderedFeed'] ?? 0), feedWeight: Number(stop['orderedFeedWeight'] ?? 0),
-                feedRate: Number(stop['feedRate'] ?? 0) };
-            }) : [emptyDeliveryStop(1)];
+                feedRate: Number(stop['feedRate'] ?? 0), lines: [], nextLineKey: 1 };
+              let rawOrderLines: unknown = stop['orderLines'];
+              if (typeof rawOrderLines === 'string') {
+                try { rawOrderLines = JSON.parse(rawOrderLines); } catch { rawOrderLines = null; }
+              }
+              if (Array.isArray(rawOrderLines) && rawOrderLines.length) {
+                form.lines = rawOrderLines.map((line: Record<string, unknown>, lineIdx: number) => ({
+                  key: lineIdx + 1,
+                  orderTypeId: Number(line['orderTypeId']) || null,
+                  quantity: Number(line['quantity'] ?? 0),
+                  weight: Number(line['weight'] ?? 0),
+                  rate: Number(line['rate'] ?? 0)
+                }));
+                form.nextLineKey = form.lines.length + 1;
+                this.syncDeliveryKinds(form);
+              } else {
+                this.populateDeliveryLinesFromKinds(form);
+              }
+              return form;
+            }) : [emptyDeliveryStop(1, this.activeOrderTypes[0]?.id ?? null)];
           this.nextDeliveryKey = this.deliveryStops.length + 1;
         } catch { this.deliveryStops = [emptyDeliveryStop(1)]; }
         this.tripDate = String(trip['tripDate'] ?? today());
         this.vendorPickups = details.vendorPickups.length
-          ? details.vendorPickups.map((pickup, index) => ({
-            key: index + 1,
-            vendorId: pickup.vendorId,
-            broiler: { quantity: pickup.broiler.quantity, weight: pickup.broiler.weight ?? null, rate: pickup.broiler.rate },
-            culls: { quantity: pickup.culls.quantity, weight: pickup.culls.weight ?? null, rate: pickup.culls.rate },
-            feed: { quantity: pickup.feed.quantity, weight: pickup.feed.weight ?? null, rate: pickup.feed.rate }
-          }))
-          : [emptyPickup(1)];
+          ? details.vendorPickups.map((pickup, index) => {
+            const form: VendorPickupForm = {
+              key: index + 1,
+              vendorId: pickup.vendorId,
+              broiler: { quantity: pickup.broiler.quantity, weight: pickup.broiler.weight ?? null, rate: pickup.broiler.rate },
+              culls: { quantity: pickup.culls.quantity, weight: pickup.culls.weight ?? null, rate: pickup.culls.rate },
+              feed: { quantity: pickup.feed.quantity, weight: pickup.feed.weight ?? null, rate: pickup.feed.rate },
+              lines: [],
+              nextLineKey: 1
+            };
+            if (Array.isArray(pickup.orderLines) && pickup.orderLines.length) {
+              form.lines = pickup.orderLines.map((line, lineIdx) => ({
+                key: lineIdx + 1,
+                orderTypeId: Number(line.orderTypeId) || null,
+                quantity: line.quantity ?? 0,
+                weight: line.weight ?? 0,
+                rate: line.rate ?? 0
+              }));
+              form.nextLineKey = form.lines.length + 1;
+              this.syncPickupKinds(form);
+            } else {
+              this.populateLinesFromKinds(form);
+            }
+            return form;
+          })
+          : [emptyPickup(1, this.activeOrderTypes[0]?.id ?? null)];
         this.nextPickupKey = this.vendorPickups.length + 1;
+      } else {
+        if (this.vendorPickups.length === 1 && !this.vendorPickups[0].vendorId &&
+          this.vendorPickups[0].lines.length === 1 && this.vendorPickups[0].lines[0].orderTypeId === null) {
+          this.vendorPickups[0].lines[0].orderTypeId = this.activeOrderTypes[0]?.id ?? null;
+        }
+        if (this.deliveryStops.length === 1 && !this.deliveryStops[0].vendorDestinationId &&
+          this.deliveryStops[0].lines.length === 1 && this.deliveryStops[0].lines[0].orderTypeId === null) {
+          this.deliveryStops[0].lines[0].orderTypeId = this.activeOrderTypes[0]?.id ?? null;
+        }
       }
     } catch (error) {
       this.errorMessage = error instanceof Error
@@ -281,8 +358,32 @@ export class CreateTripComponent implements OnInit {
     this.selectedLabourId = draft.selectedLabourId ?? '';
     this.route = draft.route;
     this.tripDate = draft.tripDate;
-    this.vendorPickups = draft.vendorPickups;
-    this.deliveryStops = draft.deliveryStops;
+    this.vendorPickups = draft.vendorPickups.map((pickup) => {
+      const form: VendorPickupForm = {
+        ...pickup,
+        lines: Array.isArray(pickup.lines) && pickup.lines.length ? pickup.lines : [],
+        nextLineKey: typeof pickup.nextLineKey === 'number' ? pickup.nextLineKey : 1
+      };
+      if (!form.lines.length) {
+        this.populateLinesFromKinds(form);
+      } else {
+        this.syncPickupKinds(form);
+      }
+      return form;
+    });
+    this.deliveryStops = draft.deliveryStops.map((stop) => {
+      const form: VendorDeliveryForm = {
+        ...stop,
+        lines: Array.isArray(stop.lines) && stop.lines.length ? stop.lines : [],
+        nextLineKey: typeof stop.nextLineKey === 'number' ? stop.nextLineKey : 1
+      };
+      if (!form.lines.length) {
+        this.populateDeliveryLinesFromKinds(form);
+      } else {
+        this.syncDeliveryKinds(form);
+      }
+      return form;
+    });
     this.nextPickupKey = Math.max(draft.nextPickupKey, ...draft.vendorPickups.map((pickup) => pickup.key + 1));
     this.nextDeliveryKey = Math.max(draft.nextDeliveryKey, ...draft.deliveryStops.map((stop) => stop.key + 1));
     this.lastPersistedDraft = stored;
@@ -334,7 +435,7 @@ export class CreateTripComponent implements OnInit {
     const used = new Set(this.deliveryStops.filter((item) => item.key !== stop.key).map((item) => item.vendorDestinationId));
     return this.deliveryVendors
       .filter((item) => this.recordId(item) === stop.vendorDestinationId || !used.has(this.recordId(item)))
-      .sort((a, b) => String(a['name'] ?? '').localeCompare(String(b['name'] ?? ''), undefined, { sensitivity: 'base' }));
+      .sort((a, b) => String(a['name'] ?? '').localeCompare(String(b['name'] ?? '')));
   }
 
   selectedDeliveryVendor(stop: VendorDeliveryForm): TripRecord | undefined {
@@ -342,7 +443,102 @@ export class CreateTripComponent implements OnInit {
   }
 
   addDeliveryStop(): void {
-    if (this.deliveryStops.length < this.deliveryVendors.length) this.deliveryStops = [...this.deliveryStops, emptyDeliveryStop(this.nextDeliveryKey++)];
+    if (this.deliveryStops.length < this.deliveryVendors.length) {
+      this.deliveryStops = [...this.deliveryStops, emptyDeliveryStop(this.nextDeliveryKey++, this.activeOrderTypes[0]?.id ?? null)];
+    }
+  }
+
+  private orderTypeOptionsForRow(
+    lines: PickupOrderLineForm[],
+    currentLine: PickupOrderLineForm
+  ): Array<{ id: number; name: string }> {
+    const selectedElsewhere = new Set(
+      lines
+        .filter((other) => other.key !== currentLine.key && other.orderTypeId !== null)
+        .map((other) => Number(other.orderTypeId))
+    );
+    const options = this.activeOrderTypes.filter(
+      (ot) => ot.id === Number(currentLine.orderTypeId) || !selectedElsewhere.has(ot.id)
+    );
+    if (currentLine.orderTypeId !== null) {
+      const selectedId = Number(currentLine.orderTypeId);
+      if (!options.some((ot) => ot.id === selectedId)) {
+        const mapped = this.orderTypesById.get(selectedId);
+        if (mapped) {
+          return [mapped, ...options];
+        }
+      }
+    }
+    return options;
+  }
+
+  availableDeliveryOrderTypes(stop: VendorDeliveryForm, line: PickupOrderLineForm): Array<{ id: number; name: string }> {
+    return this.orderTypeOptionsForRow(stop.lines, line);
+  }
+
+  addDeliveryLine(stop: VendorDeliveryForm): void {
+    if (stop.lines.length >= this.activeOrderTypes.length) return;
+    const used = new Set(stop.lines.map((line) => line.orderTypeId).filter((id): id is number => id !== null));
+    const nextType = this.activeOrderTypes.find((ot) => !used.has(ot.id))?.id ?? null;
+    stop.lines = [...stop.lines, emptyPickupLine(stop.nextLineKey++, nextType)];
+    this.syncDeliveryKinds(stop);
+  }
+
+  removeDeliveryLine(stop: VendorDeliveryForm, lineKey: number): void {
+    if (stop.lines.length <= 1) return;
+    stop.lines = stop.lines.filter((line) => line.key !== lineKey);
+    this.syncDeliveryKinds(stop);
+  }
+
+  syncDeliveryKinds(stop: VendorDeliveryForm): void {
+    stop.broilerQuantity = 0; stop.broilerWeight = 0; stop.broilerRate = 0;
+    stop.cullsQuantity = 0; stop.cullsWeight = 0; stop.cullsRate = 0;
+    stop.feedQuantity = 0; stop.feedWeight = 0; stop.feedRate = 0;
+    const orderLines: NonNullable<VendorDeliveryInput['orderLines']> = [];
+    for (const line of stop.lines) {
+      if (line.orderTypeId === null) continue;
+      const ot = this.activeOrderTypes.find((item) => item.id === line.orderTypeId);
+      const name = (ot?.name ?? '').trim().toLowerCase();
+      if (name === 'broiler') {
+        stop.broilerQuantity = line.quantity; stop.broilerWeight = line.weight; stop.broilerRate = line.rate;
+      } else if (name === 'culls') {
+        stop.cullsQuantity = line.quantity; stop.cullsWeight = line.weight; stop.cullsRate = line.rate;
+      } else if (name === 'feed') {
+        stop.feedQuantity = line.quantity; stop.feedWeight = line.weight; stop.feedRate = line.rate;
+      }
+      if ((line.quantity ?? 0) > 0 || (line.weight ?? 0) > 0) {
+        orderLines.push({
+          orderTypeId: line.orderTypeId,
+          orderTypeName: ot?.name ?? '',
+          quantity: line.quantity,
+          weight: line.weight,
+          rate: line.rate
+        });
+      }
+    }
+    stop.orderLines = orderLines;
+  }
+
+  private populateDeliveryLinesFromKinds(stop: VendorDeliveryForm): void {
+    const lines: PickupOrderLineForm[] = [];
+    let key = 1;
+    const specs: Array<{ kind: 'broiler' | 'culls' | 'feed'; q: number | null; w: number | null; r: number | null }> = [
+      { kind: 'broiler', q: stop.broilerQuantity, w: stop.broilerWeight, r: stop.broilerRate },
+      { kind: 'culls', q: stop.cullsQuantity, w: stop.cullsWeight, r: stop.cullsRate },
+      { kind: 'feed', q: stop.feedQuantity, w: stop.feedWeight, r: stop.feedRate }
+    ];
+    for (const s of specs) {
+      if ((s.q ?? 0) > 0 || (s.w ?? 0) > 0 || (s.r ?? 0) > 0) {
+        const matched = this.activeOrderTypes.find((ot) => ot.name.trim().toLowerCase() === s.kind);
+        lines.push({ key: key++, orderTypeId: matched?.id ?? null, quantity: s.q, weight: s.w ?? null, rate: s.r });
+      }
+    }
+    if (!lines.length) {
+      lines.push(emptyPickupLine(key++, this.activeOrderTypes[0]?.id ?? null));
+    }
+    stop.lines = lines;
+    stop.nextLineKey = key;
+    this.syncDeliveryKinds(stop);
   }
 
   removeDeliveryStop(key: number): void {
@@ -353,7 +549,24 @@ export class CreateTripComponent implements OnInit {
     if (!this.deliveryStops.length) return 'Add at least one Vendor Destination.';
     const ids = this.deliveryStops.map((item) => item.vendorDestinationId);
     if (ids.some((id) => !id) || new Set(ids).size !== ids.length) return 'Select a different Vendor Destination for each stop.';
-    if (this.deliveryStops.some((item) => [item.broilerQuantity, item.cullsQuantity, item.feedQuantity].some((quantity) => quantity !== null && (!Number.isSafeInteger(quantity) || quantity < 0)) || [item.broilerWeight, item.cullsWeight, item.feedWeight].some((weight) => weight !== null && (!Number.isFinite(weight) || weight < 0 || Math.abs(weight * 100 - Math.round(weight * 100)) > 1e-8)) || [item.broilerRate, item.cullsRate, item.feedRate].some((rate) => rate !== null && (!Number.isFinite(rate) || rate < 0 || Math.abs(rate * 100 - Math.round(rate * 100)) > 1e-8)) || (Number(item.broilerQuantity ?? 0) > 0 && Number(item.broilerWeight ?? 0) <= 0) || (Number(item.cullsQuantity ?? 0) > 0 && Number(item.cullsWeight ?? 0) <= 0) || (Number(item.feedQuantity ?? 0) > 0 && Number(item.feedWeight ?? 0) <= 0) || (Number(item.feedQuantity ?? 0) === 0 && Number(item.feedWeight ?? 0) > 0) || Number(item.broilerQuantity ?? 0) + Number(item.cullsQuantity ?? 0) <= 0)) return 'Each vendor stop needs positive whole-number quantities, valid weights and rates, and a weight for any feed quantity.';
+    for (const stop of this.deliveryStops) {
+      const hasQty = stop.lines.some((l) => (l.quantity ?? 0) > 0);
+      if (!hasQty) return 'Each vendor stop needs positive whole-number quantities, valid weights and rates.';
+      const seenTypes = new Set<number>();
+      for (const line of stop.lines) {
+        const hasAnyValue = (line.quantity ?? 0) > 0 || (line.weight ?? 0) > 0 || (line.rate ?? 0) > 0;
+        if (hasAnyValue && line.orderTypeId === null) return 'Select an order type for each vendor stop row.';
+        if (line.orderTypeId !== null) {
+          if (seenTypes.has(line.orderTypeId)) return 'Each order type may appear only once per vendor stop.';
+          seenTypes.add(line.orderTypeId);
+        }
+        if (this.pickupLineQuantityError(line) || this.pickupLineWeightError(line) || this.pickupLineRateError(line) ||
+          ((line.quantity ?? 0) > 0 && (line.weight ?? 0) <= 0) ||
+          ((line.quantity ?? 0) === 0 && (line.weight ?? 0) > 0)) {
+          return 'Each vendor stop needs positive whole-number quantities, valid weights and rates.';
+        }
+      }
+    }
     return '';
   }
 
@@ -414,13 +627,121 @@ export class CreateTripComponent implements OnInit {
         const id = String(vendor['_demoId'] ?? '');
         return id === pickup.vendorId || !selectedElsewhere.has(id);
       })
-      .sort((a, b) => String(a['name'] ?? '').localeCompare(String(b['name'] ?? ''), undefined, { sensitivity: 'base' }));
+      .sort((a, b) => String(a['name'] ?? '').localeCompare(String(b['name'] ?? '')));
   }
 
   addVendor(): void {
     if (this.vendorPickups.length < this.vendors.length) {
-      this.vendorPickups = [...this.vendorPickups, emptyPickup(this.nextPickupKey++)];
+      this.vendorPickups = [...this.vendorPickups, emptyPickup(this.nextPickupKey++, this.activeOrderTypes[0]?.id ?? null)];
     }
+  }
+
+  availableOrderTypes(pickup: VendorPickupForm, line: PickupOrderLineForm): Array<{ id: number; name: string }> {
+    return this.orderTypeOptionsForRow(pickup.lines, line);
+  }
+
+  addPickupLine(pickup: VendorPickupForm): void {
+    if (pickup.lines.length >= this.activeOrderTypes.length) return;
+    const used = new Set(pickup.lines.map((line) => line.orderTypeId).filter((id): id is number => id !== null));
+    const nextType = this.activeOrderTypes.find((ot) => !used.has(ot.id))?.id ?? null;
+    pickup.lines = [...pickup.lines, emptyPickupLine(pickup.nextLineKey++, nextType)];
+    this.syncPickupKinds(pickup);
+  }
+
+  removePickupLine(pickup: VendorPickupForm, lineKey: number): void {
+    if (pickup.lines.length <= 1) return;
+    pickup.lines = pickup.lines.filter((line) => line.key !== lineKey);
+    this.syncPickupKinds(pickup);
+  }
+
+  syncPickupKinds(pickup: VendorPickupForm): void {
+    pickup.broiler = { quantity: 0, weight: 0, rate: 0 };
+    pickup.culls = { quantity: 0, weight: 0, rate: 0 };
+    pickup.feed = { quantity: 0, weight: 0, rate: 0 };
+    const orderLines: NonNullable<VendorPickupInput['orderLines']> = [];
+    for (const line of pickup.lines) {
+      if (line.orderTypeId === null) continue;
+      const ot = this.activeOrderTypes.find((item) => item.id === line.orderTypeId);
+      const name = (ot?.name ?? '').trim().toLowerCase();
+      if (name === 'broiler' || name === 'culls' || name === 'feed') {
+        pickup[name] = {
+          quantity: line.quantity,
+          weight: line.weight,
+          rate: line.rate
+        };
+      }
+      if ((line.quantity ?? 0) > 0 || (line.weight ?? 0) > 0) {
+        orderLines.push({
+          orderTypeId: line.orderTypeId,
+          orderTypeName: ot?.name ?? '',
+          quantity: line.quantity,
+          weight: line.weight,
+          rate: line.rate
+        });
+      }
+    }
+    pickup.orderLines = orderLines;
+  }
+
+  private populateLinesFromKinds(pickup: VendorPickupForm): void {
+    const lines: PickupOrderLineForm[] = [];
+    let key = 1;
+    for (const kind of ['broiler', 'culls', 'feed'] as const) {
+      const line = pickup[kind];
+      if ((line.quantity ?? 0) > 0 || (line.weight ?? 0) > 0 || (line.rate ?? 0) > 0) {
+        const matched = this.activeOrderTypes.find((ot) => ot.name.trim().toLowerCase() === kind);
+        lines.push({
+          key: key++,
+          orderTypeId: matched?.id ?? null,
+          quantity: line.quantity,
+          weight: line.weight ?? null,
+          rate: line.rate
+        });
+      }
+    }
+    if (!lines.length) {
+      lines.push(emptyPickupLine(key++, this.activeOrderTypes[0]?.id ?? null));
+    }
+    pickup.lines = lines;
+    pickup.nextLineKey = key;
+    this.syncPickupKinds(pickup);
+  }
+
+  pickupLineTotal(line: PickupOrderLineForm): number {
+    const total = (line.weight ?? 0) * (line.rate ?? 0);
+    if ((line.weight !== null && (line.weight ?? 0) < 0) || (line.rate !== null && line.rate < 0) || !Number.isFinite(total)) {
+      return 0;
+    }
+    const rounded = Math.round(total * 100) / 100;
+    return Number.isFinite(rounded) ? rounded : 0;
+  }
+
+  pickupLineQuantityError(line: PickupOrderLineForm): string {
+    const quantity = line.quantity;
+    if (quantity === null) return '';
+    if (!Number.isFinite(quantity) || quantity < 0) return 'Enter a non-negative quantity.';
+    if (!Number.isSafeInteger(quantity)) {
+      return 'Order quantities must be safe whole numbers for the backend.';
+    }
+    return '';
+  }
+
+  pickupLineWeightError(line: PickupOrderLineForm): string {
+    const weight = line.weight ?? null;
+    if (weight === null) return '';
+    if (!Number.isFinite(weight) || weight < 0) return 'Enter a non-negative weight.';
+    const hundredths = weight * 100;
+    return !Number.isFinite(hundredths) || Math.abs(hundredths - Math.round(hundredths)) > 1e-8
+      ? 'Use no more than two decimal places.' : '';
+  }
+
+  pickupLineRateError(line: PickupOrderLineForm): string {
+    const rate = line.rate;
+    if (rate === null) return '';
+    if (!Number.isFinite(rate) || rate < 0) return 'Enter a non-negative rate.';
+    const cents = rate * 100;
+    if (!Number.isFinite(cents) || Math.abs(cents - Math.round(cents)) > 1e-8) return 'Use no more than two decimal places.';
+    return '';
   }
 
   removeVendor(key: number): void {
@@ -448,7 +769,8 @@ export class CreateTripComponent implements OnInit {
   }
 
   deliveryStopTotal(stop: VendorDeliveryForm): number {
-    return Math.round((this.deliveryLineTotal(stop, 'broiler') + this.deliveryLineTotal(stop, 'culls') + this.deliveryLineTotal(stop, 'feed')) * 100) / 100;
+    const sum = stop.lines.reduce((acc, line) => acc + this.pickupLineTotal(line), 0);
+    return Math.round(sum * 100) / 100;
   }
 
   get deliveryGrandTotal(): number {
@@ -488,17 +810,26 @@ export class CreateTripComponent implements OnInit {
     if (this.vendorPickups.some((other) => other.key !== pickup.key && other.vendorId === pickup.vendorId)) {
       return 'Each vendor may appear only once per trip.';
     }
-    const hasQuantity = [pickup.broiler.quantity, pickup.culls.quantity, pickup.feed.quantity]
-      .some((quantity) => quantity !== null && Number.isFinite(quantity) && quantity > 0);
+    const hasQuantity = pickup.lines
+      .some((line) => line.quantity !== null && Number.isFinite(line.quantity) && line.quantity > 0);
     if (this.submitted && !hasQuantity) return 'Enter a positive pickup quantity for this vendor.';
-    for (const kind of ['broiler', 'culls', 'feed'] as const) {
-      const quantityError = this.quantityError(pickup, kind);
+    const seenTypes = new Set<number>();
+    for (const line of pickup.lines) {
+      const hasAnyValue = (line.quantity ?? 0) > 0 || (line.weight ?? 0) > 0 || (line.rate ?? 0) > 0;
+      if ((this.submitted || hasAnyValue) && line.orderTypeId === null) {
+        return 'Select an order type for each pickup row.';
+      }
+      if (line.orderTypeId !== null) {
+        if (seenTypes.has(line.orderTypeId)) return 'Each order type may appear only once per supplier pickup.';
+        seenTypes.add(line.orderTypeId);
+      }
+      const quantityError = this.pickupLineQuantityError(line);
       if (quantityError) return quantityError;
-      const weightError = this.weightError(pickup, kind);
+      const weightError = this.pickupLineWeightError(line);
       if (weightError) return weightError;
-      if ((pickup[kind].quantity ?? 0) > 0 && (pickup[kind].weight ?? 0) <= 0) return `Enter a positive ${kind} weight in kilograms.`;
-      if ((pickup[kind].quantity ?? 0) === 0 && (pickup[kind].weight ?? 0) > 0) return `Enter a ${kind} quantity for the recorded weight.`;
-      const rateError = this.rateError(pickup, kind);
+      if ((line.quantity ?? 0) > 0 && (line.weight ?? 0) <= 0) return 'Enter a positive weight in kilograms.';
+      if ((line.quantity ?? 0) === 0 && (line.weight ?? 0) > 0) return 'Enter a quantity for the recorded weight.';
+      const rateError = this.pickupLineRateError(line);
       if (rateError) return rateError;
     }
     return '';

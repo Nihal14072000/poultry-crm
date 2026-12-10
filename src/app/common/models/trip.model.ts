@@ -37,11 +37,20 @@ export interface TripExpenseInput {
   note?: string;
 }
 
+export interface PickupOrderLineInput {
+  orderTypeId: number;
+  orderTypeName?: string;
+  quantity: number | null;
+  weight?: number | null;
+  rate: number | null;
+}
+
 export interface VendorPickupInput {
   vendorId: string;
   broiler: TripLineInput;
   culls: TripLineInput;
   feed: TripLineInput;
+  orderLines?: PickupOrderLineInput[];
 }
 
 export interface VendorDeliveryInput {
@@ -55,6 +64,7 @@ export interface VendorDeliveryInput {
   feedQuantity?: number | null;
   feedWeight?: number | null;
   feedRate?: number | null;
+  orderLines?: PickupOrderLineInput[];
 }
 
 export interface TripPickupLine {
@@ -71,6 +81,7 @@ export interface TripVendorPickup {
   culls: TripPickupLine;
   feed: TripPickupLine;
   total: number;
+  orderLines?: PickupOrderLineInput[];
 }
 
 export interface TripSummary {

@@ -20,6 +20,7 @@ export class TripDetailsComponent implements OnInit {
   supplierReceipts: TripRecord[] = [];
   vendorDestinations: TripRecord[] = [];
   deliveryEntries: TripRecord[] = [];
+  orderTypeNames = new Map<number, string>();
   loading = true;
   errorMessage = '';
   tripId = '';
@@ -53,6 +54,7 @@ export class TripDetailsComponent implements OnInit {
       this.supplierReceipts = details.supplierReceipts;
       this.vendorDestinations = details.destinations;
       this.deliveryEntries = details.deliveries;
+      this.orderTypeNames = new Map((details.orderTypes ?? []).map((ot) => [Number(ot.id), ot.name]));
     } catch (error) {
       this.errorMessage = error instanceof Error
         ? error.message
@@ -124,6 +126,116 @@ export class TripDetailsComponent implements OnInit {
 
   grossProfit(): number {
     return this.actualSalesTotal() - this.actualSupplierCostTotal();
+  }
+
+  private parseOrderLines(raw: unknown): Array<{ orderTypeId: number; quantity: number; weight: number; rate: number; total: number }> {
+    let parsed: unknown = raw;
+    if (typeof raw === 'string') {
+      try { parsed = JSON.parse(raw); } catch { return []; }
+    }
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .map((item) => {
+        const record = item as Record<string, unknown>;
+        const weight = Number(record['weight'] ?? 0);
+        const rate = Number(record['rate'] ?? 0);
+        return {
+          orderTypeId: Number(record['orderTypeId']),
+          quantity: Number(record['quantity'] ?? 0),
+          weight,
+          rate,
+          total: Number(record['total'] ?? 0) || Math.round(weight * rate * 100) / 100
+        };
+      })
+      .filter((line) => Number.isSafeInteger(line.orderTypeId) && line.orderTypeId > 0);
+  }
+
+  orderTypeName(orderTypeId: number): string {
+    return this.orderTypeNames.get(Number(orderTypeId)) ?? `Order #${orderTypeId}`;
+  }
+
+  pickupRows(pickup: TripVendorPickup): Array<{ name: string; plannedQty: number; plannedWeight: number; actualQty: number; actualWeight: number; rate: number; plannedCost: number; actualCost: number }> {
+    const receipt = this.actualPickup(pickup.vendorId);
+    const actualByType = new Map(this.parseOrderLines(receipt?.['orderLines']).map((l) => [l.orderTypeId, l]));
+    if (pickup.orderLines?.length) {
+      return pickup.orderLines.map((line) => {
+        const otId = Number(line.orderTypeId);
+        const actual = actualByType.get(otId);
+        const pWeight = Number(line.weight ?? 0);
+        const pRate = Number(line.rate ?? 0);
+        return {
+          name: line.orderTypeName || this.orderTypeName(otId),
+          plannedQty: Number(line.quantity ?? 0),
+          plannedWeight: pWeight,
+          actualQty: actual ? actual.quantity : 0,
+          actualWeight: actual ? actual.weight : 0,
+          rate: pRate,
+          plannedCost: Math.round(pWeight * pRate * 100) / 100,
+          actualCost: actual ? actual.total : 0
+        };
+      });
+    }
+    return (['broiler', 'culls', 'feed'] as const)
+      .filter((kind) => pickup[kind].quantity > 0 || (pickup[kind].weight ?? 0) > 0)
+      .map((kind) => ({
+        name: kind === 'broiler' ? 'Broiler' : kind === 'culls' ? 'Culls' : `Feed (${this.trip?.['feedUnit'] ?? ''})`,
+        plannedQty: Number(pickup[kind].quantity ?? 0),
+        plannedWeight: Number(pickup[kind].weight ?? 0),
+        actualQty: this.actualPickupValue(pickup.vendorId, kind, 'Quantity'),
+        actualWeight: this.actualPickupValue(pickup.vendorId, kind, 'Weight'),
+        rate: Number(pickup[kind].rate ?? 0),
+        plannedCost: Number(pickup[kind].total ?? 0),
+        actualCost: this.actualPickupValue(pickup.vendorId, kind, 'Total')
+      }));
+  }
+
+  destinationRows(destination: TripRecord): Array<{ name: string; plannedQty: number; plannedWeight: number; actualQty: number; actualWeight: number; plannedRate: number; actualRate: number; plannedSales: number; actualSales: number }> {
+    const destId = String(destination['vendorDestinationId'] ?? '');
+    const entries = this.deliveryEntries.filter((entry) => String(entry['vendorDestinationId'] ?? '') === destId);
+    const plannedLines = this.parseOrderLines(destination['orderLines']);
+    if (plannedLines.length) {
+      const actualByType = new Map<number, { quantity: number; weight: number; total: number }>();
+      for (const entry of entries) {
+        for (const l of this.parseOrderLines(entry['orderLines'])) {
+          const curr = actualByType.get(l.orderTypeId) ?? { quantity: 0, weight: 0, total: 0 };
+          curr.quantity += l.quantity;
+          curr.weight += l.weight;
+          curr.total += l.total;
+          actualByType.set(l.orderTypeId, curr);
+        }
+      }
+      return plannedLines.map((p) => {
+        const actual = actualByType.get(p.orderTypeId) ?? { quantity: 0, weight: 0, total: 0 };
+        return {
+          name: this.orderTypeName(p.orderTypeId),
+          plannedQty: p.quantity,
+          plannedWeight: p.weight,
+          actualQty: actual.quantity,
+          actualWeight: actual.weight,
+          plannedRate: p.rate,
+          actualRate: actual.weight > 0 ? actual.total / actual.weight : 0,
+          plannedSales: p.total,
+          actualSales: actual.total
+        };
+      });
+    }
+    return ([
+      { kind: 'broiler', name: 'Broiler', q: 'orderedBroiler', w: 'orderedBroilerWeight', r: 'broilerRate', t: 'broilerTotal' },
+      { kind: 'culls', name: 'Culls', q: 'orderedCulls', w: 'orderedCullsWeight', r: 'cullsRate', t: 'cullsTotal' },
+      { kind: 'feed', name: `Feed (${this.trip?.['feedUnit'] ?? ''})`, q: 'orderedFeed', w: 'orderedFeedWeight', r: 'feedRate', t: 'feedTotal' }
+    ] as const)
+      .filter((spec) => Number(destination[spec.q] ?? 0) > 0 || Number(destination[spec.w] ?? 0) > 0)
+      .map((spec) => ({
+        name: spec.name,
+        plannedQty: Number(destination[spec.q] ?? 0),
+        plannedWeight: Number(destination[spec.w] ?? 0),
+        actualQty: this.actualQuantity(destination, spec.kind),
+        actualWeight: this.actualWeight(destination, spec.kind),
+        plannedRate: Number(destination[spec.r] ?? 0),
+        actualRate: this.actualLineRate(destination, spec.kind),
+        plannedSales: Number(destination[spec.t] ?? 0),
+        actualSales: this.actualLineSales(destination, spec.kind)
+      }));
   }
 
   actualPickupTotal(vendorId: string): number {

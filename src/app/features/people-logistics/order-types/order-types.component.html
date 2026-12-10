@@ -1,0 +1,96 @@
+<main class="order-types-page">
+  <header class="page-heading">
+    <div>
+      <div class="eyebrow">ENTITIES <span>/</span> ORDER TYPES</div>
+      <h1>Order types</h1>
+      <p>Create, update, and manage order types used across pickups and deliveries.</p>
+    </div>
+  </header>
+
+  @if (canCreate || (editingId !== null && canUpdate)) {
+    <section class="panel">
+      <h2>{{ editingId !== null ? 'Edit order type' : 'Add order type' }}</h2>
+      <form class="order-type-form" (ngSubmit)="saveOrderType()">
+        <label class="field">
+          <span>Name <span class="required">*</span></span>
+          <input name="orderTypeName" maxlength="100" [(ngModel)]="name" placeholder="e.g. Broiler" [disabled]="saving">
+        </label>
+        <label class="field status-field">
+          <span>Status</span>
+          <select name="orderTypeActive" [(ngModel)]="isActive" [disabled]="saving">
+            <option [ngValue]="true">Active</option>
+            <option [ngValue]="false">Inactive</option>
+          </select>
+        </label>
+        <div class="form-actions">
+          <button class="button button-primary" type="submit" [disabled]="saving">
+            {{ saving ? 'Saving…' : editingId !== null ? 'Update order type' : 'Create order type' }}
+          </button>
+          @if (editingId !== null) {
+            <button class="button button-secondary" type="button" (click)="cancelEdit()" [disabled]="saving">Cancel</button>
+          }
+        </div>
+      </form>
+      @if (error) {
+        <p class="feedback error" role="alert">{{ error }}</p>
+      }
+    </section>
+  }
+
+  <section class="panel">
+    <div class="panel-header">
+      <h2>All order types ({{ filteredOrderTypes.length }})</h2>
+      <div class="toolbar">
+        <input type="search" [(ngModel)]="query" placeholder="Search order types">
+        <select [(ngModel)]="statusFilter" aria-label="Filter by status">
+          <option value="">All statuses</option>
+          <option value="Active">Active</option>
+          <option value="Inactive">Inactive</option>
+        </select>
+      </div>
+    </div>
+
+    @if (loading) {
+      <p class="empty">Loading order types…</p>
+    } @else if (!filteredOrderTypes.length) {
+      <p class="empty">No order types found.</p>
+    } @else {
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>NAME</th>
+              <th>STATUS</th>
+              <th>CREATED</th>
+              <th>ACTION</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (item of filteredOrderTypes; track item.id) {
+              <tr>
+                <td><strong>{{ item.name }}</strong></td>
+                <td>
+                  <span class="status status-pill" [ngClass]="(item.isActive === false ? 'Inactive' : 'Active') | statusPill">
+                    {{ item.isActive === false ? 'Inactive' : 'Active' }}
+                  </span>
+                </td>
+                <td>{{ item.createDate ? (item.createDate | date:'mediumDate') : '—' }}</td>
+                <td>
+                  @if (canUpdate) {
+                    <button class="link-button" type="button" (click)="startEdit(item)" [disabled]="saving">Edit</button>
+                  }
+                  @if (canDelete) {
+                    <button class="link-button danger" type="button" (click)="deleteOrderType(item)" [disabled]="saving">Delete</button>
+                  }
+                  @if (!canUpdate && !canDelete) {
+                    <span>—</span>
+                  }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  </section>
+</main>

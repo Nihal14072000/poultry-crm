@@ -34,23 +34,19 @@
         <article class="pickup-receipt">
           <div class="pickup-receipt-heading"><strong>{{ form.vendorName }}</strong><div class="trip-payment-card-actions"><button class="button button-secondary" [class.icon-action]="activePickupVendorId !== form.vendorId && supplierReceipt(form.vendorId)" type="button" [attr.aria-label]="activePickupVendorId === form.vendorId ? 'Cancel actual receipt' : supplierReceipt(form.vendorId) ? 'Edit actual receipt' : 'Enter actual receipt'" [attr.title]="activePickupVendorId === form.vendorId ? 'Cancel actual receipt' : supplierReceipt(form.vendorId) ? 'Edit actual receipt' : 'Enter actual receipt'" (click)="toggleSupplierReceiptForm(form)" [disabled]="saving || !canEditSupplierPickup">@if (activePickupVendorId === form.vendorId) { Cancel } @else if (supplierReceipt(form.vendorId)) { <img src="assets/icons/actions/edit.svg" width="16" height="16" alt="" aria-hidden="true"> } @else { Enter actual receipt }</button>@if (canDeleteOrderRecords && supplierReceipt(form.vendorId)) { <button class="link-button delete-action" type="button" aria-label="Delete actual receipt" title="Delete actual receipt" (click)="deleteSupplierReceipt(form)" [disabled]="saving"><img src="assets/icons/actions/delete.svg" width="16" height="16" alt="" aria-hidden="true"></button> }</div></div>
           @if (plannedSupplier(form.vendorId); as planned) {
-            <div class="table-wrap"><table><thead><tr><th>ITEM</th><th>{{ canViewPickupFinancials ? 'PROPOSED QTY / WEIGHT / RATE / COST' : 'PROPOSED QTY / WEIGHT' }}</th><th>{{ canViewPickupFinancials ? 'ACTUAL QTY / WEIGHT / COST' : 'ACTUAL QTY / WEIGHT' }}</th></tr></thead><tbody>
-              <tr><th scope="row">Broiler</th><td>{{ planned.broiler.quantity }} · {{ planned.broiler.weight }} kg@if (canViewPickupFinancials) {  · {{ planned.broiler.rate | currency:'INR':'symbol':'1.2-2' }}/kg · {{ planned.broiler.total | currency:'INR':'symbol':'1.2-2' }} }</td><td>{{ supplierActualSummary(form.vendorId, 'broiler') }}</td></tr>
-              <tr><th scope="row">Culls</th><td>{{ planned.culls.quantity }} · {{ planned.culls.weight }} kg@if (canViewPickupFinancials) {  · {{ planned.culls.rate | currency:'INR':'symbol':'1.2-2' }}/kg · {{ planned.culls.total | currency:'INR':'symbol':'1.2-2' }} }</td><td>{{ supplierActualSummary(form.vendorId, 'culls') }}</td></tr>
-              <tr><th scope="row">Feed ({{ trip['feedUnit'] }})</th><td>{{ planned.feed.quantity }} · {{ planned.feed.weight }} kg@if (canViewPickupFinancials) {  · {{ planned.feed.rate | currency:'INR':'symbol':'1.2-2' }}/kg · {{ planned.feed.total | currency:'INR':'symbol':'1.2-2' }} }</td><td>{{ supplierActualSummary(form.vendorId, 'feed') }}</td></tr>
+            <div class="table-wrap"><table><thead><tr><th>ORDER TYPE</th><th>{{ canViewPickupFinancials ? 'PROPOSED QTY / WEIGHT / RATE / COST' : 'PROPOSED QTY / WEIGHT' }}</th><th>{{ canViewPickupFinancials ? 'ACTUAL QTY / WEIGHT / COST' : 'ACTUAL QTY / WEIGHT' }}</th></tr></thead><tbody>
+              @for (line of form.lines; track line.orderTypeId) {
+                <tr><th scope="row">{{ line.name }}</th><td>{{ line.plannedQty }} · {{ line.plannedWeight }} kg@if (canViewPickupFinancials) {  · {{ line.plannedRate | currency:'INR':'symbol':'1.2-2' }}/kg · {{ line.plannedTotal | currency:'INR':'symbol':'1.2-2' }} }</td><td>{{ supplierLineActualSummary(form, line) }}</td></tr>
+              }
             </tbody>@if (canViewPickupFinancials) { <tfoot><tr class="table-total-row"><th scope="row">TOTAL</th><td><strong>Total quotation · {{ planned.total | currency:'INR':'symbol':'1.2-2' }}</strong></td><td><strong>Total pickup · {{ number(supplierReceipt(form.vendorId)?.['total']) | currency:'INR':'symbol':'1.2-2' }}</strong></td></tr></tfoot> }</table></div>
           }
           @if (activePickupVendorId === form.vendorId) {
             <div class="pickup-entry-grid">
-              <label>Actual broiler qty (optional)<input type="number" min="0" step="1" [name]="'pickup-broiler-' + form.vendorId" [(ngModel)]="form.broiler" [disabled]="saving"></label>
-              <label>Actual broiler kg (optional)<input type="number" min="0" step="0.01" [name]="'pickup-broiler-weight-' + form.vendorId" [(ngModel)]="form.broilerWeight" [disabled]="saving"></label>
-              @if (canEditActualRates) { <label>Actual broiler rate (₹/kg)<input type="number" min="0" step="0.01" [name]="'pickup-broiler-rate-' + form.vendorId" [(ngModel)]="form.broilerRate" [disabled]="saving"></label> }
-              <label>Actual culls qty (optional)<input type="number" min="0" step="1" [name]="'pickup-culls-' + form.vendorId" [(ngModel)]="form.culls" [disabled]="saving"></label>
-              <label>Actual culls kg (optional)<input type="number" min="0" step="0.01" [name]="'pickup-culls-weight-' + form.vendorId" [(ngModel)]="form.cullsWeight" [disabled]="saving"></label>
-              @if (canEditActualRates) { <label>Actual culls rate (₹/kg)<input type="number" min="0" step="0.01" [name]="'pickup-culls-rate-' + form.vendorId" [(ngModel)]="form.cullsRate" [disabled]="saving"></label> }
-              <label>Actual feed qty ({{ trip['feedUnit'] }}, optional)<input type="number" min="0" step="1" [name]="'pickup-feed-' + form.vendorId" [(ngModel)]="form.feed" [disabled]="saving"></label>
-              <label>Actual feed kg (optional)<input type="number" min="0" step="0.01" [name]="'pickup-feed-weight-' + form.vendorId" [(ngModel)]="form.feedWeight" [disabled]="saving"></label>
-              @if (canEditActualRates) { <label>Actual feed rate (₹/kg)<input type="number" min="0" step="0.01" [name]="'pickup-feed-rate-' + form.vendorId" [(ngModel)]="form.feedRate" [disabled]="saving"></label> }
+              @for (line of form.lines; track line.orderTypeId) {
+                <label>Actual {{ line.name }} qty (optional)<input type="number" min="0" step="1" [name]="'pickup-qty-' + form.vendorId + '-' + line.orderTypeId" [(ngModel)]="line.quantity" [disabled]="saving"></label>
+                <label>Actual {{ line.name }} kg (optional)<input type="number" min="0" step="0.01" [name]="'pickup-weight-' + form.vendorId + '-' + line.orderTypeId" [(ngModel)]="line.weight" [disabled]="saving"></label>
+                @if (canEditActualRates) { <label>Actual {{ line.name }} rate (₹/kg)<input type="number" min="0" step="0.01" [name]="'pickup-rate-' + form.vendorId + '-' + line.orderTypeId" [(ngModel)]="line.rate" [disabled]="saving"></label> }
+              }
               <label class="wide">Variance note (optional)<input [name]="'pickup-reason-' + form.vendorId" [(ngModel)]="form.reason" placeholder="Optional note about the actual receipt" [disabled]="saving"></label>
               <button class="button button-primary" type="button" (click)="saveSupplierReceipt(form)" [disabled]="saving">{{ saving ? 'Saving…' : supplierReceipt(form.vendorId) ? 'Update actual receipt' : 'Save actual receipt' }}</button>
               @if (canViewPickupFinancials) {
@@ -61,7 +57,7 @@
         </article>
       }
     </section>
-    <section class="panel"><div class="section-heading"><div><span class="step">ROUTE STOPS</span><h2>Vendor destinations <app-info-popover title="Vendor destinations" content="Each row represents a planned delivery stop. Compare proposed quantities, weights, rates and sales with actual handoffs recorded for that vendor. Actual sales are calculated from delivered weights and rates; use the delivery action to record or update a handoff." /></h2></div><div class="trip-payment-card-actions">@if (destinations.length) { <button class="button button-secondary" type="button" (click)="toggleAllDestinationDetails()" [disabled]="saving">{{ allDestinationsExpanded ? 'Collapse all' : 'Expand all' }}</button> }@if (canAddVendorStop) { <button class="button button-secondary" type="button" (click)="toggleAddStopForm()" [disabled]="saving || trip['status'] === 'Completed'">{{ showAddStopForm ? 'Cancel' : '＋ Add stop' }}</button> }</div></div>
+    <section class="panel"><div class="section-heading"><div><span class="step">ROUTE STOPS</span><h2>Vendor destinations <app-info-popover title="Vendor destinations" content="Each row represents a planned delivery stop. Compare proposed quantities, weights, rates and sales with actual handoffs recorded for that vendor. Actual sales are calculated from delivered weights and rates; use the delivery action to record or update a handoff." /></h2></div><div class="trip-payment-card-actions">@if (destinations.length && canExpandDestinationDetails) { <button class="button button-secondary" type="button" (click)="toggleAllDestinationDetails()" [disabled]="saving">{{ allDestinationsExpanded ? 'Collapse all' : 'Expand all' }}</button> }@if (canAddVendorStop) { <button class="button button-secondary" type="button" (click)="toggleAddStopForm()" [disabled]="saving || trip['status'] === 'Completed'">{{ showAddStopForm ? 'Cancel' : '＋ Add stop' }}</button> }</div></div>
       @if (showAddStopForm) {
         <div class="inline-entry">
           <div class="form-grid delivery-entry-grid">
@@ -94,15 +90,11 @@
           </div>
           <p class="readonly">Proposed: {{ currentDestination?.['orderedBroiler'] }} broiler · {{ currentDestination?.['orderedBroilerWeight'] }} kg; {{ currentDestination?.['orderedCulls'] }} culls · {{ currentDestination?.['orderedCullsWeight'] }} kg; {{ currentDestination?.['orderedFeed'] }} {{ trip['feedUnit'] }} feed · {{ currentDestination?.['orderedFeedWeight'] }} kg.@if (canViewDestinationRates) { Proposed sales: {{ currentDestination?.['deliveryTotal'] | currency:'INR':'symbol':'1.2-2' }}. } Previously delivered: {{ delivered(activeOrderId,'broiler') }} broiler · {{ delivered(activeOrderId,'culls') }} culls · {{ delivered(activeOrderId,'feed') }} {{ trip['feedUnit'] }} feed · {{ deliveredWeight(activeOrderId,'broiler') + deliveredWeight(activeOrderId,'culls') + deliveredWeight(activeOrderId,'feed') }} kg@if (canViewDestinationRates) {  · {{ deliveryRevenue(activeOrderId) | currency:'INR':'symbol':'1.2-2' }} actual sales }.</p>
           <div class="form-grid delivery-entry-grid">
-            <label>Broiler delivered<input name="broiler" type="number" min="0" step="1" inputmode="numeric" [(ngModel)]="broiler"></label>
-            <label>Broiler weight (kg)<input name="broilerWeight" type="number" min="0" step="0.01" inputmode="decimal" [(ngModel)]="broilerWeight"></label>
-            @if (canEditActualDeliveryRates) { <label>Broiler rate<input name="broilerRate" type="number" min="0" step="0.01" inputmode="decimal" [(ngModel)]="broilerRate"></label> }
-            <label>Culls delivered<input name="culls" type="number" min="0" step="1" inputmode="numeric" [(ngModel)]="culls"></label>
-            <label>Culls weight (kg)<input name="cullsWeight" type="number" min="0" step="0.01" inputmode="decimal" [(ngModel)]="cullsWeight"></label>
-            @if (canEditActualDeliveryRates) { <label>Culls rate<input name="cullsRate" type="number" min="0" step="0.01" inputmode="decimal" [(ngModel)]="cullsRate"></label> }
-            <label>Feed delivered ({{ trip['feedUnit'] }})<input name="feed" type="number" min="0" step="0.01" inputmode="decimal" [(ngModel)]="feed"></label>
-            <label>Feed weight (kg)<input name="feedWeight" type="number" min="0" step="0.01" inputmode="decimal" [(ngModel)]="feedWeight"></label>
-            @if (canEditActualDeliveryRates) { <label>Feed rate<input name="feedRate" type="number" min="0" step="0.01" inputmode="decimal" [(ngModel)]="feedRate"></label> }
+            @for (line of deliveryLines; track line.orderTypeId) {
+              <label>{{ line.name }} delivered<input [name]="'delivery-qty-' + line.orderTypeId" type="number" min="0" step="1" inputmode="numeric" [(ngModel)]="line.quantity"></label>
+              <label>{{ line.name }} weight (kg)<input [name]="'delivery-weight-' + line.orderTypeId" type="number" min="0" step="0.01" inputmode="decimal" [(ngModel)]="line.weight"></label>
+              @if (canEditActualRates) { <label>{{ line.name }} rate<input [name]="'delivery-rate-' + line.orderTypeId" type="number" min="0" step="0.01" inputmode="decimal" [(ngModel)]="line.rate"></label> }
+            }
             <label class="wide">{{ editingDeliveryId ? 'Actual delivery note' : 'Shortage note (required for an incomplete delivery)' }}<input name="reason" [(ngModel)]="reason"></label>
             <label class="wide">Delivery note<textarea name="remarks" rows="2" [(ngModel)]="remarks"></textarea></label>
           </div>
@@ -117,9 +109,9 @@
             <thead><tr><th aria-label="Expand or collapse row"></th><th>Vendor Destination</th><th>Proposed Order</th><th>Actual Order</th><th>BALANCE</th><th>STATUS</th><th>ACTION</th></tr></thead>
             <tbody>
               @for (destination of destinations; track id(destination)) {
-                <tr class="destination-summary-row" tabindex="0" [attr.aria-expanded]="isDestinationExpanded(id(destination))" [attr.aria-label]="(isDestinationExpanded(id(destination)) ? 'Collapse' : 'Expand') + ' details for ' + destination['vendorName']" (click)="toggleDestinationDetails(id(destination))" (keydown.enter)="toggleDestinationDetails(id(destination))" (keydown.space)="$event.preventDefault(); toggleDestinationDetails(id(destination))">
-                  <td><img class="destination-disclosure-icon" [class.expanded]="isDestinationExpanded(id(destination))" src="assets/icons/actions/arrow-up.svg" alt="" aria-hidden="true"></td>
-                  <td><strong>{{ destination['vendorName'] }}</strong>@if (canViewActualSales && entries(id(destination)).length) { <small class="destination-actual-amount">{{ destinationProposedActualAmount(destination) | currency:'INR':'symbol':'1.0-2' }}</small> }</td>
+                <tr class="destination-summary-row" [attr.tabindex]="canExpandDestinationDetails ? 0 : null" [attr.aria-expanded]="canExpandDestinationDetails ? isDestinationExpanded(id(destination)) : null" [attr.aria-label]="canExpandDestinationDetails ? (isDestinationExpanded(id(destination)) ? 'Collapse' : 'Expand') + ' details for ' + destination['vendorName'] : null" (click)="toggleDestinationDetails(id(destination))" (keydown.enter)="toggleDestinationDetails(id(destination))" (keydown.space)="canExpandDestinationDetails && $event.preventDefault(); toggleDestinationDetails(id(destination))">
+                  <td>@if (canExpandDestinationDetails) { <img class="destination-disclosure-icon" [class.expanded]="isDestinationExpanded(id(destination))" src="assets/icons/actions/arrow-up.svg" alt="" aria-hidden="true"> }</td>
+                  <td><strong>{{ destination['vendorName'] }}</strong>@if (canViewActualSales && entries(id(destination)).length) { <small class="destination-actual-amount">{{ deliveryRevenue(id(destination)) | currency:'INR':'symbol':'1.0-2' }}</small> }</td>
                   <td>Total birds · {{ number(destination['orderedBroiler']) + number(destination['orderedCulls']) }}@if (canViewDestinationRates) {  · Proposed sales {{ destination['deliveryTotal'] | currency:'INR':'symbol':'1.2-2' }} }</td>
                   <td>{{ delivered(id(destination),'broiler') + delivered(id(destination),'culls') }} birds@if (canViewActualSales) {  · Actual sales {{ deliveryRevenue(id(destination)) | currency:'INR':'symbol':'1.2-2' }} }</td>
                   <td>{{ remaining(destination) }}</td>
@@ -139,7 +131,7 @@
                     <td colspan="7">
                       @if (activeOrderId === id(destination)) {
                         <div class="inline-entry"><ng-container [ngTemplateOutlet]="deliveryEditor"></ng-container></div>
-                      } @else {
+                      } @else if (canExpandDestinationDetails) {
                         <div class="destination-expanded">
                           <div class="destination-expanded-heading">
                             <div><strong>{{ destination['vendorName'] }}</strong><small>{{ destination['address'] }} · {{ destination['contact'] }} {{ destination['phone'] }}</small></div>
@@ -148,19 +140,21 @@
                           <div class="destination-expanded-sections">
                             <section class="destination-expanded-section">
                               <h3>Proposed</h3>
-                              <div class="destination-line-grid">
-                                <span>Broiler</span><span>{{ destination['orderedBroiler'] }}</span><span>{{ destination['orderedBroilerWeight'] }} kg</span>@if (canViewDestinationRates) { <span>{{ destination['broilerRate'] | currency:'INR':'symbol':'1.2-2' }}/kg</span><span>{{ destination['broilerTotal'] | currency:'INR':'symbol':'1.2-2' }}</span> }
-                                <span>Culls</span><span>{{ destination['orderedCulls'] }}</span><span>{{ destination['orderedCullsWeight'] }} kg</span>@if (canViewDestinationRates) { <span>{{ destination['cullsRate'] | currency:'INR':'symbol':'1.2-2' }}/kg</span><span>{{ destination['cullsTotal'] | currency:'INR':'symbol':'1.2-2' }}</span> }
-                                <span>Feed ({{ trip['feedUnit'] }})</span><span>{{ destination['orderedFeed'] }}</span><span>{{ destination['orderedFeedWeight'] }} kg</span>@if (canViewDestinationRates) { <span>{{ destination['feedRate'] | currency:'INR':'symbol':'1.2-2' }}/kg</span><span>{{ destination['feedTotal'] | currency:'INR':'symbol':'1.2-2' }}</span> }
+                              <div class="destination-line-grid" [class.has-rates]="canViewDestinationRates">
+                                <span class="destination-line-header">ORDER TYPE</span><span class="destination-line-header">QTY</span><span class="destination-line-header">WT (KG)</span>@if (canViewDestinationRates) { <span class="destination-line-header">RATE (₹/KG)</span><span class="destination-line-header">TOTAL (₹)</span> }
+                                @for (line of destinationPlannedLines(destination); track line.orderTypeId) {
+                                  <span>{{ line.name }}</span><span>{{ line.quantity }}</span><span>{{ line.weight }} kg</span>@if (canViewDestinationRates) { <span>{{ line.rate | currency:'INR':'symbol':'1.2-2' }}/kg</span><span>{{ line.total | currency:'INR':'symbol':'1.2-2' }}</span> }
+                                }
                                 @if (canViewDestinationRates) { <strong class="destination-line-total">Proposed sales</strong><strong>{{ destination['deliveryTotal'] | currency:'INR':'symbol':'1.2-2' }}</strong> }
                               </div>
                             </section>
                             <section class="destination-expanded-section">
                               <h3>Actual</h3>
-                              <div class="destination-line-grid">
-                                <span>Broiler</span><span>{{ delivered(id(destination),'broiler') }}</span><span>{{ deliveredWeight(id(destination),'broiler') }} kg</span>@if (canViewDestinationRates) { <span>{{ deliveryLineRate(id(destination),'broiler') | currency:'INR':'symbol':'1.2-2' }}/kg</span><span>{{ deliveryLineSales(id(destination),'broiler') | currency:'INR':'symbol':'1.2-2' }}</span> }
-                                <span>Culls</span><span>{{ delivered(id(destination),'culls') }}</span><span>{{ deliveredWeight(id(destination),'culls') }} kg</span>@if (canViewDestinationRates) { <span>{{ deliveryLineRate(id(destination),'culls') | currency:'INR':'symbol':'1.2-2' }}/kg</span><span>{{ deliveryLineSales(id(destination),'culls') | currency:'INR':'symbol':'1.2-2' }}</span> }
-                                <span>Feed ({{ trip['feedUnit'] }})</span><span>{{ delivered(id(destination),'feed') }}</span><span>{{ deliveredWeight(id(destination),'feed') }} kg</span>@if (canViewDestinationRates) { <span>{{ deliveryLineRate(id(destination),'feed') | currency:'INR':'symbol':'1.2-2' }}/kg</span><span>{{ deliveryLineSales(id(destination),'feed') | currency:'INR':'symbol':'1.2-2' }}</span> }
+                              <div class="destination-line-grid" [class.has-rates]="canViewDestinationRates">
+                                <span class="destination-line-header">ORDER TYPE</span><span class="destination-line-header">QTY</span><span class="destination-line-header">WT (KG)</span>@if (canViewDestinationRates) { <span class="destination-line-header">RATE (₹/KG)</span><span class="destination-line-header">TOTAL (₹)</span> }
+                                @for (line of destinationActualLines(destination); track line.orderTypeId) {
+                                  <span>{{ line.name }}</span><span>{{ line.quantity }}</span><span>{{ line.weight }} kg</span>@if (canViewDestinationRates) { <span>{{ line.rate | currency:'INR':'symbol':'1.2-2' }}/kg</span><span>{{ line.total | currency:'INR':'symbol':'1.2-2' }}</span> }
+                                }
                                 @if (canViewActualSales) { <strong class="destination-line-total">Actual sales</strong><strong>{{ deliveryRevenue(id(destination)) | currency:'INR':'symbol':'1.2-2' }}</strong> }
                               </div>
                             </section>
@@ -185,7 +179,7 @@
       @if (mortalities.length) {
         <div class="table-wrap"><table><thead><tr><th>RECORD</th><th>MORTALITY</th><th>WEIGHT (KG)</th><th>REASON</th><th>IMAGE</th><th>RECORDED AT</th><th>ACTION</th></tr></thead><tbody>
           @for (record of mortalities; track $index) {
-            <tr><td>{{ $index + 1 }}</td><td>{{ record['quantity'] }} birds</td><td>{{ number(record['weight']) | number:'1.0-2' }} kg</td><td>{{ record['remarks'] || '—' }}</td><td>@if (record['imagePath']) { <button class="link-button" type="button" (click)="openMortalityImage(record)">View image</button> } @else { <span>—</span> }</td><td>{{ record['recordedAt'] || '—' }}</td><td>@if (trip['status'] !== 'Completed') { <button class="link-button icon-action" type="button" aria-label="Edit mortality record" title="Edit mortality record" (click)="editMortality(record)"><img src="assets/icons/actions/edit.svg" width="16" height="16" alt="" aria-hidden="true"></button><button class="link-button delete-action" type="button" aria-label="Delete mortality record" title="Delete mortality record" (click)="deleteMortality(record)" [disabled]="saving"><img src="assets/icons/actions/delete.svg" width="16" height="16" alt="" aria-hidden="true"></button> }</td></tr>
+            <tr><td>{{ $index + 1 }}</td><td>{{ record['quantity'] }} birds</td><td>{{ number(record['weight']) | number:'1.0-2' }} kg</td><td>{{ record['remarks'] || '—' }}</td><td>@if (record['imagePath']) { <button class="link-button" type="button" (click)="openMortalityImage(record)">View image</button> } @else { <span>—</span> }</td><td>{{ formatRecordedAt(record['recordedAt']) }}</td><td>@if (trip['status'] !== 'Completed') { <button class="link-button icon-action" type="button" aria-label="Edit mortality record" title="Edit mortality record" (click)="editMortality(record)"><img src="assets/icons/actions/edit.svg" width="16" height="16" alt="" aria-hidden="true"></button><button class="link-button delete-action" type="button" aria-label="Delete mortality record" title="Delete mortality record" (click)="deleteMortality(record)" [disabled]="saving"><img src="assets/icons/actions/delete.svg" width="16" height="16" alt="" aria-hidden="true"></button> }</td></tr>
           }
         </tbody></table></div>
       } @else { <p class="empty">No mortality records added.</p> }

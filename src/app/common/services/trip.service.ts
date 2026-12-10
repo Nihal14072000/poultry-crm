@@ -267,8 +267,31 @@ export class TripService {
     return data;
   }
 
+  private parseOrderLines(raw: unknown): Array<{ orderTypeId: number; quantity: number; weight: number; rate: number }> {
+    let parsed: unknown = raw;
+    if (typeof raw === 'string') {
+      try { parsed = JSON.parse(raw); } catch { return []; }
+    }
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .map((item) => {
+        const record = item as Record<string, unknown>;
+        return {
+          orderTypeId: Number(record['orderTypeId']),
+          quantity: Number(record['quantity'] ?? 0),
+          weight: Number(record['weight'] ?? 0),
+          rate: Number(record['rate'] ?? 0)
+        };
+      })
+      .filter((line) => Number.isSafeInteger(line.orderTypeId) && line.orderTypeId > 0);
+  }
+
   private actualSupplierPickupWeight(data: TripDeliveryData): number {
     return data.supplierReceipts.reduce((sum, receipt) => {
+      const orderLines = this.parseOrderLines(receipt['orderLines']);
+      if (orderLines.length) {
+        return sum + orderLines.reduce((lSum, l) => lSum + (Number.isFinite(l.weight) && l.weight > 0 ? l.weight : 0), 0);
+      }
       const weight = ['broilerWeight', 'cullsWeight', 'feedWeight']
         .reduce((lineSum, field) => {
           const value = Number(receipt[field] ?? 0);
@@ -280,6 +303,10 @@ export class TripService {
 
   private actualVendorDeliveryWeight(data: TripDeliveryData): number {
     return data.deliveries.reduce((sum, delivery) => {
+      const orderLines = this.parseOrderLines(delivery['orderLines']);
+      if (orderLines.length) {
+        return sum + orderLines.reduce((lSum, l) => lSum + (Number.isFinite(l.weight) && l.weight > 0 ? l.weight : 0), 0);
+      }
       const weight = ['broilerWeight', 'cullsWeight', 'feedWeight']
         .reduce((lineSum, field) => {
           const value = Number(delivery[field] ?? 0);
@@ -313,6 +340,24 @@ export class TripService {
       const deliveries = data.deliveries.filter((delivery) =>
         String(delivery['vendorDestinationId'] ?? '') === destinationId
       );
+      const plannedLines = this.parseOrderLines(destination['orderLines']);
+      if (plannedLines.length) {
+        const deliveredByType = new Map<number, { quantity: number; weight: number }>();
+        for (const delivery of deliveries) {
+          for (const l of this.parseOrderLines(delivery['orderLines'])) {
+            const curr = deliveredByType.get(l.orderTypeId) ?? { quantity: 0, weight: 0 };
+            curr.quantity += l.quantity;
+            curr.weight += l.weight;
+            deliveredByType.set(l.orderTypeId, curr);
+          }
+        }
+        if (plannedLines.some((p) => {
+          const d = deliveredByType.get(p.orderTypeId);
+          return !!d && (d.quantity > p.quantity || d.weight > p.weight);
+        })) {
+          return true;
+        }
+      }
       const hasPlannedBirdQuantity = destination['orderedBroiler'] != null || destination['orderedCulls'] != null;
       const plannedBirdQuantity = Number(destination['orderedBroiler'] ?? 0) + Number(destination['orderedCulls'] ?? 0);
       const deliveredBirdQuantity = deliveries.reduce((sum, delivery) =>
@@ -350,7 +395,7 @@ export class TripService {
     await this.tripApi.updateTripStatus(tripId, 'Pending reconciliation');
   }
 
-  async saveSupplierPickup(tripId: string, vendorId: string, input: { broiler: number; broilerWeight: number; broilerRate?: number; culls: number; cullsWeight: number; cullsRate?: number; feed: number; feedWeight: number; feedRate?: number; reason: string }, pendingSupplierPickupIds: string[] = []): Promise<string> {
+  async saveSupplierPickup(tripId: string, vendorId: string, input: { broiler: number; broilerWeight: number; broilerRate?: number; culls: number; cullsWeight: number; cullsRate?: number; feed: number; feedWeight: number; feedRate?: number; reason: string; orderLines?: Array<{ orderTypeId: number; orderTypeName?: string; quantity: number; weight: number; rate: number }> }, pendingSupplierPickupIds: string[] = []): Promise<string> {
     const data = await this.getDeliveryData(tripId, pendingSupplierPickupIds);
     const planned = data.supplierPickups.find((pickup) => pickup.vendorId === vendorId);
     if (!planned) throw new Error('This supplier is not assigned to the trip.');
@@ -365,17 +410,56 @@ export class TripService {
     }
     const feedUnit = String(data.trip['feedUnit'] ?? '');
     const isAdmin = this.auth.currentUser?.role === 'Organization Admin';
-    const actual = this.validatePickup({
-      vendorId,
-      broiler: { quantity: input.broiler, weight: input.broilerWeight, rate: isAdmin && input.broilerRate != null ? input.broilerRate : planned.broiler.rate },
-      culls: { quantity: input.culls, weight: input.cullsWeight, rate: isAdmin && input.cullsRate != null ? input.cullsRate : planned.culls.rate },
-      feed: { quantity: input.feed, weight: input.feedWeight, rate: isAdmin && input.feedRate != null ? input.feedRate : planned.feed.rate }
-    }, feedUnit, planned.vendorName);
+    const rateOrProposed = (actualRate: number | undefined, proposedRate: unknown): number =>
+      actualRate != null && Number.isFinite(actualRate) && actualRate > 0
+        ? actualRate
+        : Number(proposedRate ?? 0);
+    let normalizedOrderLines: Array<{ orderTypeId: number; quantity: number; weight: number; rate: number }> | undefined;
+    if (input.orderLines?.length) {
+      const plannedRates = new Map((planned.orderLines ?? []).map((l) => [Number(l.orderTypeId), Number(l.rate ?? 0)]));
+      let hasPositiveQty = false;
+      normalizedOrderLines = input.orderLines.map((line) => {
+        const label = line.orderTypeName || `Order #${line.orderTypeId}`;
+        const qty = Number(line.quantity ?? 0);
+        const weight = this.weight(Number(line.weight ?? 0), `${label} weight`);
+        if (!Number.isSafeInteger(qty) || qty < 0) {
+          throw new Error(`${label} quantity must be a non-negative whole number.`);
+        }
+        if ((qty > 0 && weight <= 0) || (qty === 0 && weight > 0)) {
+          throw new Error(`Enter a positive quantity and weight together for ${label}.`);
+        }
+        if (qty > 0) hasPositiveQty = true;
+        const rate = rateOrProposed(
+          isAdmin ? line.rate : undefined,
+          plannedRates.get(Number(line.orderTypeId))
+        );
+        if (!Number.isFinite(rate) || rate < 0 || Math.abs(rate * 100 - Math.round(rate * 100)) > 1e-8) {
+          throw new Error(`${label} rate must be a non-negative amount with no more than two decimal places.`);
+        }
+        return { orderTypeId: Number(line.orderTypeId), quantity: qty, weight, rate };
+      });
+      if (!hasPositiveQty) {
+        throw new Error(`Enter at least one positive quantity for ${planned.vendorName}.`);
+      }
+    }
+    const actual = normalizedOrderLines
+      ? {
+          broiler: { quantity: input.broiler, weight: input.broilerWeight, rate: input.broilerRate ?? planned.broiler.rate },
+          culls: { quantity: input.culls, weight: input.cullsWeight, rate: input.cullsRate ?? planned.culls.rate },
+          feed: { quantity: input.feed, weight: input.feedWeight, rate: input.feedRate ?? planned.feed.rate }
+        }
+      : this.validatePickup({
+          vendorId,
+          broiler: { quantity: input.broiler, weight: input.broilerWeight, rate: isAdmin && input.broilerRate != null ? input.broilerRate : planned.broiler.rate },
+          culls: { quantity: input.culls, weight: input.cullsWeight, rate: isAdmin && input.cullsRate != null ? input.cullsRate : planned.culls.rate },
+          feed: { quantity: input.feed, weight: input.feedWeight, rate: isAdmin && input.feedRate != null ? input.feedRate : planned.feed.rate }
+        }, feedUnit, planned.vendorName);
     const pickupId = await this.tripApi.saveSupplierPickup(tripId, vendorId, {
       broiler: actual.broiler.quantity, broilerWeight: actual.broiler.weight, broilerRate: actual.broiler.rate,
       culls: actual.culls.quantity, cullsWeight: actual.culls.weight, cullsRate: actual.culls.rate,
       feed: actual.feed.quantity, feedWeight: actual.feed.weight, feedRate: actual.feed.rate,
-      note: input.reason
+      note: input.reason,
+      ...(normalizedOrderLines ? { orderLines: normalizedOrderLines } : {})
     }, existing ? String(existing['_demoId'] ?? '') : undefined);
     await this.tripApi.linkSupplierPickups(tripId, [pickupId]);
     if (String(data.trip['status'] ?? '') === 'Completed') {
@@ -384,7 +468,7 @@ export class TripService {
     return pickupId;
   }
 
-  async saveDelivery(tripId: string, vendorDestinationId: string, input: { broiler: number; broilerWeight: number; broilerRate?: number; culls: number; cullsWeight: number; cullsRate?: number; feed: number; feedWeight: number; feedRate?: number; remarks: string; reason: string }, pendingSupplierPickupIds: string[] = [], pendingVendorDeliveryIds: string[] = [], existingDeliveryId?: string): Promise<string> {
+  async saveDelivery(tripId: string, vendorDestinationId: string, input: { broiler: number; broilerWeight: number; broilerRate?: number; culls: number; cullsWeight: number; cullsRate?: number; feed: number; feedWeight: number; feedRate?: number; remarks: string; reason: string; orderLines?: Array<{ orderTypeId: number; orderTypeName?: string; quantity: number; weight: number; rate: number }> }, pendingSupplierPickupIds: string[] = [], pendingVendorDeliveryIds: string[] = [], existingDeliveryId?: string): Promise<string> {
     const data = await this.getDeliveryData(tripId, pendingSupplierPickupIds, pendingVendorDeliveryIds);
     if (data.supplierPickups.some((pickup) => !data.supplierReceipts.some((receipt) => String(receipt['vendorId'] ?? '') === pickup.vendorId))) throw new Error('Record actual receipts for every supplier before entering vendor deliveries.');
     const role = this.auth.currentUser?.role ?? '';
@@ -404,40 +488,87 @@ export class TripService {
         String(item['vendorDestinationId'] ?? '') === vendorDestinationId)
       : undefined;
     if (existingDeliveryId && !existing) throw new Error('This actual delivery could not be found for the selected Vendor Destination.');
-    const validQuantity = (n: number) => Number.isSafeInteger(n) && n >= 0;
-    if (!validQuantity(input.broiler) || !validQuantity(input.culls) || input.broiler + input.culls <= 0) throw new Error('Enter at least one positive whole bird quantity.');
-    const broilerWeight = this.weight(input.broilerWeight, 'Broiler delivered weight');
-    const cullsWeight = this.weight(input.cullsWeight, 'Culls delivered weight');
-    const feedUnit = String(data.trip['feedUnit'] ?? '');
-    const feed = this.quantity(input.feed, 'Feed delivered quantity', feedUnit.toLowerCase() !== 'kg');
-    const feedWeight = this.weight(input.feedWeight, 'Feed delivered weight');
-    if (feedUnit.toLowerCase() === 'kg' && Math.abs(feed * 100 - Math.round(feed * 100)) > 1e-8) throw new Error('Feed quantity in kilograms must use no more than two decimal places.');
-    if ((feed > 0 && feedWeight <= 0) || (feed === 0 && feedWeight > 0)) throw new Error('Enter feed weight for a positive feed quantity.');
-    if ((input.broiler > 0 && broilerWeight <= 0) || (input.culls > 0 && cullsWeight <= 0) ||
-      (input.broiler === 0 && broilerWeight > 0) || (input.culls === 0 && cullsWeight > 0)) {
-      throw new Error('Enter a positive weight for each delivered bird type and leave weight blank when quantity is zero.');
-    }
-    if (!canEditExistingDelivery) {
-      const cumulativeBroiler = prior.reduce((sum, item) => sum + Number(item['broiler'] ?? 0), 0) + input.broiler;
-      const cumulativeCulls = prior.reduce((sum, item) => sum + Number(item['culls'] ?? 0), 0) + input.culls;
-      const plannedTotal = Number(destination['orderedBroiler'] ?? 0) + Number(destination['orderedCulls'] ?? 0);
-      const deliveredTotal = cumulativeBroiler + cumulativeCulls;
-      if (deliveredTotal < plannedTotal && !input.reason.trim()) throw new Error('Add a reason for the remaining delivery balance.');
-    }
-    const canSetActualRates = role === 'Organization Admin' ||
-      (role === 'Booker' && this.rolePermissions.can('trips', 'update'));
+    const isAdmin = this.auth.currentUser?.role === 'Organization Admin';
     const rateOrProposed = (actualRate: number | undefined, proposedRate: unknown): number =>
       actualRate != null && Number.isFinite(actualRate) && actualRate > 0
         ? actualRate
         : Number(proposedRate ?? 0);
-    const broilerRate = rateOrProposed(canSetActualRates ? input.broilerRate : undefined, destination['broilerRate']);
-    const cullsRate = rateOrProposed(canSetActualRates ? input.cullsRate : undefined, destination['cullsRate']);
-    const feedRate = rateOrProposed(canSetActualRates ? input.feedRate : undefined, destination['feedRate']);
+    let normalizedOrderLines: Array<{ orderTypeId: number; quantity: number; weight: number; rate: number }> | undefined;
+    let broilerWeight = 0;
+    let cullsWeight = 0;
+    let feed = 0;
+    let feedWeight = 0;
+    if (input.orderLines?.length) {
+      let plannedLines: Array<{ orderTypeId: number; rate: number; quantity: number }> = [];
+      try {
+        const parsed = JSON.parse(String(destination['orderLines'] ?? '[]'));
+        if (Array.isArray(parsed)) plannedLines = parsed;
+      } catch { plannedLines = []; }
+      const plannedRates = new Map(plannedLines.map((l) => [Number(l.orderTypeId), Number(l.rate ?? 0)]));
+      let hasPositiveQty = false;
+      let currentQtyTotal = 0;
+      normalizedOrderLines = input.orderLines.map((line) => {
+        const label = line.orderTypeName || `Order #${line.orderTypeId}`;
+        const qty = Number(line.quantity ?? 0);
+        const weight = this.weight(Number(line.weight ?? 0), `${label} delivered weight`);
+        if (!Number.isSafeInteger(qty) || qty < 0) throw new Error(`${label} quantity must be a non-negative whole number.`);
+        if ((qty > 0 && weight <= 0) || (qty === 0 && weight > 0)) {
+          throw new Error(`Enter a positive quantity and weight together for ${label}.`);
+        }
+        if (qty > 0) hasPositiveQty = true;
+        currentQtyTotal += qty;
+        const rate = rateOrProposed(
+          isAdmin ? line.rate : undefined,
+          plannedRates.get(Number(line.orderTypeId))
+        );
+        if (!Number.isFinite(rate) || rate < 0 || Math.abs(rate * 100 - Math.round(rate * 100)) > 1e-8) {
+          throw new Error(`${label} rate must be a non-negative amount with no more than two decimal places.`);
+        }
+        return { orderTypeId: Number(line.orderTypeId), quantity: qty, weight, rate };
+      });
+      if (!hasPositiveQty) throw new Error('Enter at least one positive whole quantity.');
+      if (!canEditExistingDelivery) {
+        const plannedQtyTotal = plannedLines.reduce((sum, l) => sum + Number(l.quantity ?? 0), 0);
+        const priorQtyTotal = prior.reduce((sum, item) => sum + Number(item['broiler'] ?? 0) + Number(item['culls'] ?? 0), 0);
+        if (priorQtyTotal + currentQtyTotal < plannedQtyTotal && !input.reason.trim()) {
+          throw new Error('Add a reason for the remaining delivery balance.');
+        }
+      }
+      broilerWeight = input.broilerWeight;
+      cullsWeight = input.cullsWeight;
+      feed = input.feed;
+      feedWeight = input.feedWeight;
+    } else {
+      const validQuantity = (n: number) => Number.isSafeInteger(n) && n >= 0;
+      if (!validQuantity(input.broiler) || !validQuantity(input.culls) || input.broiler + input.culls <= 0) throw new Error('Enter at least one positive whole bird quantity.');
+      broilerWeight = this.weight(input.broilerWeight, 'Broiler delivered weight');
+      cullsWeight = this.weight(input.cullsWeight, 'Culls delivered weight');
+      const feedUnit = String(data.trip['feedUnit'] ?? '');
+      feed = this.quantity(input.feed, 'Feed delivered quantity', feedUnit.toLowerCase() !== 'kg');
+      feedWeight = this.weight(input.feedWeight, 'Feed delivered weight');
+      if (feedUnit.toLowerCase() === 'kg' && Math.abs(feed * 100 - Math.round(feed * 100)) > 1e-8) throw new Error('Feed quantity in kilograms must use no more than two decimal places.');
+      if ((feed > 0 && feedWeight <= 0) || (feed === 0 && feedWeight > 0)) throw new Error('Enter feed weight for a positive feed quantity.');
+      if ((input.broiler > 0 && broilerWeight <= 0) || (input.culls > 0 && cullsWeight <= 0) ||
+        (input.broiler === 0 && broilerWeight > 0) || (input.culls === 0 && cullsWeight > 0)) {
+        throw new Error('Enter a positive weight for each delivered bird type and leave weight blank when quantity is zero.');
+      }
+      if (!canEditExistingDelivery) {
+        const cumulativeBroiler = prior.reduce((sum, item) => sum + Number(item['broiler'] ?? 0), 0) + input.broiler;
+        const cumulativeCulls = prior.reduce((sum, item) => sum + Number(item['culls'] ?? 0), 0) + input.culls;
+        const plannedTotal = Number(destination['orderedBroiler'] ?? 0) + Number(destination['orderedCulls'] ?? 0);
+        const deliveredTotal = cumulativeBroiler + cumulativeCulls;
+        if (deliveredTotal < plannedTotal && !input.reason.trim()) throw new Error('Add a reason for the remaining delivery balance.');
+      }
+    }
+    const broilerRate = rateOrProposed(isAdmin ? input.broilerRate : undefined, destination['broilerRate']);
+    const cullsRate = rateOrProposed(isAdmin ? input.cullsRate : undefined, destination['cullsRate']);
+    const feedRate = rateOrProposed(isAdmin ? input.feedRate : undefined, destination['feedRate']);
     const deliveryId = await this.tripApi.saveVendorDelivery(tripId, vendorDestinationId, {
       broiler: input.broiler, broilerWeight, broilerRate,
       culls: input.culls, cullsWeight, cullsRate,
       feed, feedWeight, feedRate,
-      note: [input.reason.trim(), input.remarks.trim()].filter(Boolean).join(' · ')
+      note: [input.reason.trim(), input.remarks.trim()].filter(Boolean).join(' · '),
+      ...(normalizedOrderLines ? { orderLines: normalizedOrderLines } : {})
     }, existingDeliveryId);
     await this.tripApi.linkVendorDeliveries(tripId, [deliveryId]);
     if (String(data.trip['status'] ?? '') === 'Completed') {
@@ -454,7 +585,18 @@ export class TripService {
     const allReceiptsSaved = data.supplierPickups.length > 0 &&
       data.supplierPickups.every((pickup) => data.supplierReceipts.some((receipt) => String(receipt['vendorId'] ?? '') === pickup.vendorId));
     if (!allReceiptsSaved || !data.destinations.length) return false;
-    const delivered = data.deliveries.reduce((sum, item) => sum + Number(item['broiler'] ?? 0) + Number(item['culls'] ?? 0), 0);
+    const feedTypeIds = new Set(
+      (data.orderTypes ?? [])
+        .filter((ot) => ot.name.trim().toLowerCase().includes('feed'))
+        .map((ot) => Number(ot.id))
+    );
+    const delivered = data.deliveries.reduce((sum, item) => {
+      const lines = this.parseOrderLines(item['orderLines']);
+      if (lines.length) {
+        return sum + lines.reduce((lSum, l) => feedTypeIds.has(l.orderTypeId) ? lSum : lSum + l.quantity, 0);
+      }
+      return sum + Number(item['broiler'] ?? 0) + Number(item['culls'] ?? 0);
+    }, 0);
     const allDestinationsDelivered = data.destinations.every((destination) => data.deliveries.some((item) =>
       String(item['vendorDestinationId'] ?? '') === String(destination['vendorDestinationId'] ?? '')
     ));
@@ -533,7 +675,18 @@ export class TripService {
     if (String(data.trip['status']) === 'Completed') throw new Error('This trip has already been completed.');
     if (!data.destinations.length) throw new Error('Assign at least one Vendor Destination before completion.');
     if (data.supplierPickups.some((pickup) => !data.supplierReceipts.some((receipt) => String(receipt['vendorId'] ?? '') === pickup.vendorId))) throw new Error('Record actual receipts for every supplier before submitting reconciliation.');
-    const delivered = data.deliveries.reduce((sum, item) => sum + Number(item['broiler'] ?? 0) + Number(item['culls'] ?? 0), 0);
+    const feedTypeIds = new Set(
+      (data.orderTypes ?? [])
+        .filter((ot) => ot.name.trim().toLowerCase().includes('feed'))
+        .map((ot) => Number(ot.id))
+    );
+    const delivered = data.deliveries.reduce((sum, item) => {
+      const lines = this.parseOrderLines(item['orderLines']);
+      if (lines.length) {
+        return sum + lines.reduce((lSum, l) => feedTypeIds.has(l.orderTypeId) ? lSum : lSum + l.quantity, 0);
+      }
+      return sum + Number(item['broiler'] ?? 0) + Number(item['culls'] ?? 0);
+    }, 0);
     if (data.destinations.some((destination) => !data.deliveries.some((item) => String(item['vendorDestinationId']) === String(destination['vendorDestinationId'])))) {
       throw new Error('Record a delivery for every Vendor Destination before submitting.');
     }
@@ -835,26 +988,28 @@ export function summarizeTrip(input: CreateTripInput): TripSummary {
   const broiler = pickups.reduce((sum, pickup) => sum + safeValue(pickup.broiler.quantity), 0);
   const culls = pickups.reduce((sum, pickup) => sum + safeValue(pickup.culls.quantity), 0);
   const feed = pickups.reduce((sum, pickup) => sum + safeValue(pickup.feed.quantity), 0);
-  const broilerWeight = pickups.reduce((sum, pickup) => sum + safeValue(pickup.broiler.weight ?? null), 0);
-  const cullsWeight = pickups.reduce((sum, pickup) => sum + safeValue(pickup.culls.weight ?? null), 0);
-  const feedWeight = pickups.reduce((sum, pickup) => sum + safeValue(pickup.feed.weight ?? null), 0);
-  const totalWeight = broilerWeight + cullsWeight + feedWeight;
-  const drops = Array.isArray(input.vendorDeliveries) ? input.vendorDeliveries : [];
-  const dropBroilerWeight = drops.reduce((sum, stop) => sum + safeValue(stop.broilerWeight ?? stop.broilerQuantity), 0);
-  const dropCullsWeight = drops.reduce((sum, stop) => sum + safeValue(stop.cullsWeight ?? stop.cullsQuantity), 0);
-  const dropFeedWeight = drops.reduce((sum, stop) => sum + safeValue(stop.feedWeight ?? stop.feedQuantity ?? null), 0);
-  const dropTotalWeight = dropBroilerWeight + dropCullsWeight + dropFeedWeight;
-  const birds = broiler + culls;
+  const birds = pickups.reduce((sum, pickup) => {
+    if (pickup.orderLines?.length) {
+      return sum + pickup.orderLines.reduce((lSum, l) =>
+        (l.orderTypeName ?? '').toLowerCase().includes('feed') ? lSum : lSum + safeValue(l.quantity), 0);
+    }
+    return sum + safeValue(pickup.broiler.quantity) + safeValue(pickup.culls.quantity);
+  }, 0);
   const lineTotal = (weight: number, rate: number): number => {
     const amount = weight * rate;
     const rounded = Math.round(amount * 100) / 100;
     return Number.isFinite(rounded) ? rounded : 0;
   };
   const lineWeight = (line: TripLineInput): number => safeValue(line.weight === undefined ? line.quantity : line.weight);
-  const grandTotal = pickups.reduce((sum, pickup) =>
-    sum + lineTotal(lineWeight(pickup.broiler), safeValue(pickup.broiler.rate)) +
+  const grandTotal = pickups.reduce((sum, pickup) => {
+    if (pickup.orderLines?.length) {
+      return sum + pickup.orderLines.reduce((lSum, l) =>
+        lSum + lineTotal(safeValue(l.weight ?? 0), safeValue(l.rate)), 0);
+    }
+    return sum + lineTotal(lineWeight(pickup.broiler), safeValue(pickup.broiler.rate)) +
       lineTotal(lineWeight(pickup.culls), safeValue(pickup.culls.rate)) +
-      lineTotal(lineWeight(pickup.feed), safeValue(pickup.feed.rate)), 0);
+      lineTotal(lineWeight(pickup.feed), safeValue(pickup.feed.rate));
+  }, 0);
   return {
     vendors: new Set(pickups.map((pickup) => pickup.vendorId).filter(Boolean)).size,
     broiler,
