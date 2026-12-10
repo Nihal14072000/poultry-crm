@@ -305,8 +305,15 @@ export class TripDeliveriesComponent implements OnInit {
   }
   number(value: unknown): number { const parsed = Number(value ?? 0); return Number.isFinite(parsed) ? parsed : 0; }
   get currentDestination(): TripRecord | undefined { return this.destinations.find((destination) => this.id(destination) === this.activeOrderId); }
-  get canEnterDelivery(): boolean { return ['In transit', 'Delivery in progress'].includes(String(this.trip?.['status'] ?? '')); }
-  get canStartTrip(): boolean { return String(this.trip?.['status'] ?? '') === 'Assigned'; }
+  get canModifyDeliveries(): boolean {
+    return this.rolePermissions.can('deliveries', 'update') || this.rolePermissions.can('deliveries', 'transition');
+  }
+  get canEnterDelivery(): boolean {
+    return this.canModifyDeliveries && ['In transit', 'Delivery in progress'].includes(String(this.trip?.['status'] ?? ''));
+  }
+  get canStartTrip(): boolean {
+    return this.rolePermissions.can('deliveries', 'transition') && String(this.trip?.['status'] ?? '') === 'Assigned';
+  }
   get canReopenTrip(): boolean {
     return this.auth.currentUser?.role === 'Organization Admin' &&
       this.canUpdateTrip &&
@@ -314,7 +321,7 @@ export class TripDeliveriesComponent implements OnInit {
   }
   get canUpdateTrip(): boolean { return this.rolePermissions.can('trips', 'update'); }
   get canAddVendorStop(): boolean {
-    return this.canUpdateTrip || this.rolePermissions.can('deliveries', 'update');
+    return this.rolePermissions.can('deliveries', 'update');
   }
   get availableStopVendors(): TripRecord[] {
     const existingIds = new Set(this.destinations.map((d) => String(d['vendorId'] ?? d['_demoId'] ?? '')));
@@ -374,30 +381,25 @@ export class TripDeliveriesComponent implements OnInit {
     return ['Organization Admin', 'Supervisor'].includes(this.auth.currentUser?.role ?? '');
   }
   get canViewActualSales(): boolean {
-    return ['Organization Admin', 'Booker', 'Supervisor'].includes(this.auth.currentUser?.role ?? '');
+    return ['Organization Admin', 'Supervisor'].includes(this.auth.currentUser?.role ?? '');
   }
   get canViewDestinationRates(): boolean {
-    return ['Organization Admin', 'Booker'].includes(this.auth.currentUser?.role ?? '');
+    return this.auth.currentUser?.role === 'Organization Admin';
   }
   get canEditActualRates(): boolean {
     return this.auth.currentUser?.role === 'Organization Admin';
   }
   get canEditActualDelivery(): boolean {
-    const role = this.auth.currentUser?.role ?? '';
-    if (role === 'Supervisor') {
-      return this.rolePermissions.can('deliveries', 'update');
-    }
-    return ['Organization Admin', 'Booker'].includes(role) && this.canUpdateTrip;
+    return this.rolePermissions.can('deliveries', 'update');
   }
   get canEditActualDeliveryRates(): boolean {
-    const role = this.auth.currentUser?.role ?? '';
-    return role === 'Organization Admin' ||
-      (role === 'Booker' && this.rolePermissions.can('trips', 'update'));
+    return this.auth.currentUser?.role === 'Organization Admin' && this.rolePermissions.can('deliveries', 'update');
   }
   get canDeleteOrderRecords(): boolean {
-    return ['Organization Admin', 'Booker'].includes(this.auth.currentUser?.role ?? '') && this.canUpdateTrip;
+    return this.auth.currentUser?.role === 'Organization Admin' && this.rolePermissions.can('deliveries', 'update');
   }
   get canEditSupplierPickup(): boolean {
+    if (!this.canModifyDeliveries) return false;
     if (String(this.trip?.['status'] ?? '') !== 'Completed') return true;
     const role = this.auth.currentUser?.role;
     return (role === 'Organization Admin' && this.canUpdateTrip) ||

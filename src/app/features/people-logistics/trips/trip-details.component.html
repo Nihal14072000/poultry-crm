@@ -7,7 +7,7 @@
     </div>
     <div class="page-actions">
       <a class="button button-secondary" routerLink="/people-logistics/trips">← Back to trips</a>
-      @if (tripId) {
+      @if (tripId && canOpenDeliveries) {
         <a class="button button-primary" [routerLink]="['/people-logistics/trips/deliveries', tripId]">Open delivery →</a>
       }
     </div>

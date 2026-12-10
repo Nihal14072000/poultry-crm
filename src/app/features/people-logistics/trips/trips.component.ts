@@ -38,7 +38,7 @@ export class TripsComponent implements OnInit {
   }
 
   get canOpenTripDeliveries(): boolean {
-    return this.rolePermissions.can('trips', 'transition');
+    return this.rolePermissions.canAccessRoute('deliveries');
   }
 
   get tripDeliveriesLabel(): string {

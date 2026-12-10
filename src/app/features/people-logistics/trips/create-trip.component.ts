@@ -575,7 +575,7 @@ export class CreateTripComponent implements OnInit {
   }
 
   get canViewDestinationRates(): boolean {
-    return ['Organization Admin', 'Booker'].includes(this.auth.currentUser?.role ?? '');
+    return this.auth.currentUser?.role === 'Organization Admin';
   }
 
   get canSave(): boolean {

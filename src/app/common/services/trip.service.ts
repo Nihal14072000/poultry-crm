@@ -253,7 +253,13 @@ export class TripService {
   }
 
   private assertDeliveryRole(): void {
-    if (!this.rolePermissions.can('deliveries', 'transition')) {
+    if (!this.rolePermissions.canAccessRoute('deliveries')) {
+      throw new Error('You do not have permission to view trip deliveries.');
+    }
+  }
+
+  private assertDeliveryWriteRole(): void {
+    if (!this.rolePermissions.can('deliveries', 'update') && !this.rolePermissions.can('deliveries', 'transition')) {
       throw new Error('You do not have permission to enter trip deliveries.');
     }
   }
@@ -396,6 +402,7 @@ export class TripService {
   }
 
   async saveSupplierPickup(tripId: string, vendorId: string, input: { broiler: number; broilerWeight: number; broilerRate?: number; culls: number; cullsWeight: number; cullsRate?: number; feed: number; feedWeight: number; feedRate?: number; reason: string; orderLines?: Array<{ orderTypeId: number; orderTypeName?: string; quantity: number; weight: number; rate: number }> }, pendingSupplierPickupIds: string[] = []): Promise<string> {
+    this.assertDeliveryWriteRole();
     const data = await this.getDeliveryData(tripId, pendingSupplierPickupIds);
     const planned = data.supplierPickups.find((pickup) => pickup.vendorId === vendorId);
     if (!planned) throw new Error('This supplier is not assigned to the trip.');
@@ -469,11 +476,12 @@ export class TripService {
   }
 
   async saveDelivery(tripId: string, vendorDestinationId: string, input: { broiler: number; broilerWeight: number; broilerRate?: number; culls: number; cullsWeight: number; cullsRate?: number; feed: number; feedWeight: number; feedRate?: number; remarks: string; reason: string; orderLines?: Array<{ orderTypeId: number; orderTypeName?: string; quantity: number; weight: number; rate: number }> }, pendingSupplierPickupIds: string[] = [], pendingVendorDeliveryIds: string[] = [], existingDeliveryId?: string): Promise<string> {
+    this.assertDeliveryWriteRole();
     const data = await this.getDeliveryData(tripId, pendingSupplierPickupIds, pendingVendorDeliveryIds);
     if (data.supplierPickups.some((pickup) => !data.supplierReceipts.some((receipt) => String(receipt['vendorId'] ?? '') === pickup.vendorId))) throw new Error('Record actual receipts for every supplier before entering vendor deliveries.');
     const role = this.auth.currentUser?.role ?? '';
     const canEditExistingDelivery = !!existingDeliveryId && (
-      (['Organization Admin', 'Booker'].includes(role) && this.rolePermissions.can('trips', 'update')) ||
+      (role === 'Organization Admin' && this.rolePermissions.can('trips', 'update')) ||
       (role === 'Supervisor' && this.rolePermissions.can('deliveries', 'update'))
     );
     if (existingDeliveryId && !canEditExistingDelivery) {
@@ -623,6 +631,7 @@ export class TripService {
   }
 
   async startAssignedTrip(tripId: string): Promise<void> {
+    this.assertDeliveryWriteRole();
     const data = await this.getDeliveryData(tripId);
     if (String(data.trip['status']) !== 'Assigned') throw new Error('Only an assigned trip can be started.');
     await this.tripApi.updateTripStatus(tripId, 'In transit');
@@ -640,6 +649,7 @@ export class TripService {
   }
 
   async saveTripMortality(tripId: string, quantity: number, remarks: string, pendingSupplierPickupIds: string[] = [], pendingVendorDeliveryIds: string[] = [], mortalityId?: string, imageFile?: File | null, weight = 0): Promise<void> {
+    this.assertDeliveryWriteRole();
     const data = await this.getDeliveryData(tripId, pendingSupplierPickupIds, pendingVendorDeliveryIds);
     if (String(data.trip['status']) === 'Completed') throw new Error('Completed trip records are read-only.');
     if (data.supplierPickups.some((pickup) => !data.supplierReceipts.some((receipt) => String(receipt['vendorId'] ?? '') === pickup.vendorId))) throw new Error('Record actual receipts for every supplier before entering mortality.');
@@ -663,6 +673,7 @@ export class TripService {
   }
 
   async deleteTripMortality(tripId: string, mortalityId: string): Promise<void> {
+    this.assertDeliveryWriteRole();
     const data = await this.getDeliveryData(tripId);
     if (String(data.trip['status']) === 'Completed') throw new Error('Completed trip records are read-only.');
     const record = data.mortalities.find((item) => String(item['_demoId'] ?? '') === mortalityId);
@@ -671,6 +682,7 @@ export class TripService {
   }
 
   async submitForReconciliation(tripId: string, pendingSupplierPickupIds: string[] = [], pendingVendorDeliveryIds: string[] = []): Promise<'submitted' | 'completed'> {
+    this.assertDeliveryWriteRole();
     const data = await this.getDeliveryData(tripId, pendingSupplierPickupIds, pendingVendorDeliveryIds);
     if (String(data.trip['status']) === 'Completed') throw new Error('This trip has already been completed.');
     if (!data.destinations.length) throw new Error('Assign at least one Vendor Destination before completion.');
@@ -985,12 +997,21 @@ export function summarizeTrip(input: CreateTripInput): TripSummary {
   const pickups = Array.isArray(input.vendorPickups) ? input.vendorPickups : [];
   const safeValue = (value: number | null): number =>
     value !== null && Number.isFinite(value) && value >= 0 ? value : 0;
-  const broiler = pickups.reduce((sum, pickup) => sum + safeValue(pickup.broiler.quantity), 0);
-  const culls = pickups.reduce((sum, pickup) => sum + safeValue(pickup.culls.quantity), 0);
-  const feed = pickups.reduce((sum, pickup) => sum + safeValue(pickup.feed.quantity), 0);
-  const broilerWeight = pickups.reduce((sum, pickup) => sum + safeValue(pickup.broiler.weight ?? null), 0);
-  const cullsWeight = pickups.reduce((sum, pickup) => sum + safeValue(pickup.culls.weight ?? null), 0);
-  const feedWeight = pickups.reduce((sum, pickup) => sum + safeValue(pickup.feed.weight ?? null), 0);
+  const sumPickupLines = (keyword: string, field: 'quantity' | 'weight', fallback: (p: VendorPickupInput) => number): number =>
+    pickups.reduce((sum, pickup) => {
+      if (pickup.orderLines?.length) {
+        return sum + pickup.orderLines
+          .filter((l) => (l.orderTypeName ?? '').toLowerCase().includes(keyword))
+          .reduce((lSum, l) => lSum + safeValue(l[field] ?? null), 0);
+      }
+      return sum + fallback(pickup);
+    }, 0);
+  const broiler = sumPickupLines('broiler', 'quantity', (p) => safeValue(p.broiler.quantity));
+  const culls = sumPickupLines('cull', 'quantity', (p) => safeValue(p.culls.quantity));
+  const feed = sumPickupLines('feed', 'quantity', (p) => safeValue(p.feed.quantity));
+  const broilerWeight = sumPickupLines('broiler', 'weight', (p) => safeValue(p.broiler.weight ?? null));
+  const cullsWeight = sumPickupLines('cull', 'weight', (p) => safeValue(p.culls.weight ?? null));
+  const feedWeight = sumPickupLines('feed', 'weight', (p) => safeValue(p.feed.weight ?? null));
   const totalWeight = pickups.reduce((sum, pickup) => {
     if (pickup.orderLines?.length) {
       return sum + pickup.orderLines.reduce((lSum, l) => lSum + safeValue(l.weight ?? null), 0);
@@ -998,9 +1019,18 @@ export function summarizeTrip(input: CreateTripInput): TripSummary {
     return sum + safeValue(pickup.broiler.weight ?? null) + safeValue(pickup.culls.weight ?? null) + safeValue(pickup.feed.weight ?? null);
   }, 0);
   const drops = Array.isArray(input.vendorDeliveries) ? input.vendorDeliveries : [];
-  const dropBroilerWeight = drops.reduce((sum, stop) => sum + safeValue(stop.broilerWeight ?? stop.broilerQuantity), 0);
-  const dropCullsWeight = drops.reduce((sum, stop) => sum + safeValue(stop.cullsWeight ?? stop.cullsQuantity), 0);
-  const dropFeedWeight = drops.reduce((sum, stop) => sum + safeValue(stop.feedWeight ?? stop.feedQuantity ?? null), 0);
+  const sumDropLines = (keyword: string, fallback: (s: VendorDeliveryInput) => number): number =>
+    drops.reduce((sum, stop) => {
+      if (stop.orderLines?.length) {
+        return sum + stop.orderLines
+          .filter((l) => (l.orderTypeName ?? '').toLowerCase().includes(keyword))
+          .reduce((lSum, l) => lSum + safeValue(l.weight ?? null), 0);
+      }
+      return sum + fallback(stop);
+    }, 0);
+  const dropBroilerWeight = sumDropLines('broiler', (s) => safeValue(s.broilerWeight ?? s.broilerQuantity));
+  const dropCullsWeight = sumDropLines('cull', (s) => safeValue(s.cullsWeight ?? s.cullsQuantity));
+  const dropFeedWeight = sumDropLines('feed', (s) => safeValue(s.feedWeight ?? s.feedQuantity ?? null));
   const dropTotalWeight = drops.reduce((sum, stop) => {
     if (stop.orderLines?.length) {
       return sum + stop.orderLines.reduce((lSum, l) => lSum + safeValue(l.weight ?? null), 0);
