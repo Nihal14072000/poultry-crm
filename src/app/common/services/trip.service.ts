@@ -988,6 +988,27 @@ export function summarizeTrip(input: CreateTripInput): TripSummary {
   const broiler = pickups.reduce((sum, pickup) => sum + safeValue(pickup.broiler.quantity), 0);
   const culls = pickups.reduce((sum, pickup) => sum + safeValue(pickup.culls.quantity), 0);
   const feed = pickups.reduce((sum, pickup) => sum + safeValue(pickup.feed.quantity), 0);
+  const broilerWeight = pickups.reduce((sum, pickup) => sum + safeValue(pickup.broiler.weight ?? null), 0);
+  const cullsWeight = pickups.reduce((sum, pickup) => sum + safeValue(pickup.culls.weight ?? null), 0);
+  const feedWeight = pickups.reduce((sum, pickup) => sum + safeValue(pickup.feed.weight ?? null), 0);
+  const totalWeight = pickups.reduce((sum, pickup) => {
+    if (pickup.orderLines?.length) {
+      return sum + pickup.orderLines.reduce((lSum, l) => lSum + safeValue(l.weight ?? null), 0);
+    }
+    return sum + safeValue(pickup.broiler.weight ?? null) + safeValue(pickup.culls.weight ?? null) + safeValue(pickup.feed.weight ?? null);
+  }, 0);
+  const drops = Array.isArray(input.vendorDeliveries) ? input.vendorDeliveries : [];
+  const dropBroilerWeight = drops.reduce((sum, stop) => sum + safeValue(stop.broilerWeight ?? stop.broilerQuantity), 0);
+  const dropCullsWeight = drops.reduce((sum, stop) => sum + safeValue(stop.cullsWeight ?? stop.cullsQuantity), 0);
+  const dropFeedWeight = drops.reduce((sum, stop) => sum + safeValue(stop.feedWeight ?? stop.feedQuantity ?? null), 0);
+  const dropTotalWeight = drops.reduce((sum, stop) => {
+    if (stop.orderLines?.length) {
+      return sum + stop.orderLines.reduce((lSum, l) => lSum + safeValue(l.weight ?? null), 0);
+    }
+    return sum + safeValue(stop.broilerWeight ?? stop.broilerQuantity) +
+      safeValue(stop.cullsWeight ?? stop.cullsQuantity) +
+      safeValue(stop.feedWeight ?? stop.feedQuantity ?? null);
+  }, 0);
   const birds = pickups.reduce((sum, pickup) => {
     if (pickup.orderLines?.length) {
       return sum + pickup.orderLines.reduce((lSum, l) =>
