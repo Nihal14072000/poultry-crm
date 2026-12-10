@@ -1013,9 +1013,17 @@ export function summarizeTrip(input: CreateTripInput): TripSummary {
   return {
     vendors: new Set(pickups.map((pickup) => pickup.vendorId).filter(Boolean)).size,
     broiler,
+    broilerWeight,
     culls,
+    cullsWeight,
     feed,
+    feedWeight,
     birds: Number.isFinite(birds) ? birds : 0,
+    totalWeight: Number.isFinite(totalWeight) ? totalWeight : 0,
+    dropBroilerWeight: Number.isFinite(dropBroilerWeight) ? dropBroilerWeight : 0,
+    dropCullsWeight: Number.isFinite(dropCullsWeight) ? dropCullsWeight : 0,
+    dropFeedWeight: Number.isFinite(dropFeedWeight) ? dropFeedWeight : 0,
+    dropTotalWeight: Number.isFinite(dropTotalWeight) ? dropTotalWeight : 0,
     grandTotal: Number.isFinite(grandTotal) ? grandTotal : 0
   };
 }

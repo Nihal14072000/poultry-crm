@@ -318,7 +318,9 @@ export class TripDeliveriesComponent implements OnInit {
   }
   get availableStopVendors(): TripRecord[] {
     const existingIds = new Set(this.destinations.map((d) => String(d['vendorId'] ?? d['_demoId'] ?? '')));
-    return this.allDeliveryVendors.filter((v) => !existingIds.has(String(v['_demoId'] ?? '')));
+    return this.allDeliveryVendors
+      .filter((v) => !existingIds.has(String(v['_demoId'] ?? '')))
+      .sort((a, b) => String(a['name'] ?? '').localeCompare(String(b['name'] ?? ''), undefined, { sensitivity: 'base' }));
   }
   toggleAddStopForm(): void {
     this.showAddStopForm = !this.showAddStopForm;
@@ -387,6 +389,11 @@ export class TripDeliveriesComponent implements OnInit {
     }
     return ['Organization Admin', 'Booker'].includes(role) && this.canUpdateTrip;
   }
+  get canEditActualDeliveryRates(): boolean {
+    const role = this.auth.currentUser?.role ?? '';
+    return role === 'Organization Admin' ||
+      (role === 'Booker' && this.rolePermissions.can('trips', 'update'));
+  }
   get canDeleteOrderRecords(): boolean {
     return ['Organization Admin', 'Booker'].includes(this.auth.currentUser?.role ?? '') && this.canUpdateTrip;
   }
@@ -397,16 +404,16 @@ export class TripDeliveriesComponent implements OnInit {
       (role === 'Supervisor' && this.rolePermissions.can('deliveries', 'update'));
   }
   get paymentParties(): { id: string; name: string }[] {
-    if (this.paymentType === 'BUYER_RECEIPT') {
-      return this.allDeliveryVendors.map((party) => ({
+    const parties = this.paymentType === 'BUYER_RECEIPT'
+      ? this.allDeliveryVendors.map((party) => ({
         id: `SELLING:${this.directoryPartyId(party)}`,
         name: String(party['name'] ?? party['vendorName'] ?? 'Unnamed vendor')
-      })).filter((party) => party.id !== 'SELLING:');
-    }
-    return this.allSuppliers.map((party) => ({
-      id: `BUYING:${this.directoryPartyId(party)}`,
-      name: String(party['name'] ?? party['vendorName'] ?? 'Unnamed supplier')
-    })).filter((party) => party.id !== 'BUYING:');
+      })).filter((party) => party.id !== 'SELLING:')
+      : this.allSuppliers.map((party) => ({
+        id: `BUYING:${this.directoryPartyId(party)}`,
+        name: String(party['name'] ?? party['vendorName'] ?? 'Unnamed supplier')
+      })).filter((party) => party.id !== 'BUYING:');
+    return parties.sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }));
   }
   private directoryPartyId(party: TripRecord): string {
     return String(party['_demoId'] ?? party['id'] ?? party['vendorId'] ?? party['supplierId'] ?? party['vendorDestinationId'] ?? '');
@@ -658,6 +665,12 @@ export class TripDeliveriesComponent implements OnInit {
   delivered(destinationId: string, kind: 'broiler' | 'culls' | 'feed'): number { return this.entries(destinationId).reduce((sum, item) => sum + Number(item[kind] ?? 0), 0); }
   deliveredWeight(destinationId: string, kind: 'broiler' | 'culls' | 'feed'): number { return this.entries(destinationId).reduce((sum, item) => sum + Number(item[`${kind}Weight`] ?? 0), 0); }
   deliveryRevenue(destinationId: string): number { return this.entries(destinationId).reduce((sum, item) => sum + Number(item['deliveryTotal'] ?? 0), 0); }
+  destinationProposedActualAmount(destination: TripRecord): number {
+    const destinationId = this.id(destination);
+    return (this.deliveredWeight(destinationId, 'broiler') * this.number(destination['broilerRate'])) +
+      (this.deliveredWeight(destinationId, 'culls') * this.number(destination['cullsRate'])) +
+      (this.deliveredWeight(destinationId, 'feed') * this.number(destination['feedRate']));
+  }
   deliveryLineSales(destinationId: string, kind: 'broiler' | 'culls' | 'feed'): number {
     return this.entries(destinationId).reduce((sum, item) => sum + this.number(item[`${kind}Total`]), 0);
   }

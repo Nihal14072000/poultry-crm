@@ -579,6 +579,8 @@ export class CreateTripComponent implements OnInit {
   }
 
   get canSave(): boolean {
+    const role = this.auth.currentUser?.role ?? '';
+    if (!this.editTripId && role === 'Booker') return true;
     return this.rolePermissions.can('trips', this.editTripId ? 'update' : 'create');
   }
 
@@ -602,7 +604,8 @@ export class CreateTripComponent implements OnInit {
       driverId: this.selectedDriverId,
       labourId: this.selectedLabourId,
       route: this.route,
-      vendorPickups: this.vendorPickups
+      vendorPickups: this.vendorPickups,
+      vendorDeliveries: this.deliveryStops
     });
   }
 

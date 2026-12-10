@@ -119,6 +119,68 @@ describe('TripService', () => {
     }), '83');
   });
 
+  it('uses proposed destination rates when actual delivery rates are missing', async () => {
+    currentUser = {
+      name: 'Booker', email: 'booker@example.com', role: 'Booker', permissions: '',
+      status: 'Active', authenticatedAt: ''
+    };
+    tripApi.getDeliveryData.and.resolveTo({
+      trip: { _demoId: 'trip-12', status: 'In transit', feedUnit: 'kg' },
+      supplierPickups: [],
+      supplierReceipts: [],
+      destinations: [{
+        vendorDestinationId: '51', orderedBroiler: 5, orderedCulls: 1,
+        broilerRate: 120, cullsRate: 45, feedRate: 25
+      }],
+      deliveries: [],
+      mortalities: [],
+      loadedBroiler: 5, loadedCulls: 1, loadedBirds: 6
+    });
+    tripApi.saveVendorDelivery.and.resolveTo('delivery-1');
+
+    await service.saveDelivery('trip-12', '51', {
+      broiler: 5, broilerWeight: 10, broilerRate: 0,
+      culls: 1, cullsWeight: 2, cullsRate: undefined,
+      feed: 0, feedWeight: 0, feedRate: 0,
+      remarks: '', reason: ''
+    });
+
+    expect(tripApi.saveVendorDelivery).toHaveBeenCalledWith('trip-12', '51', jasmine.objectContaining({
+      broilerRate: 120, cullsRate: 45, feedRate: 25
+    }), undefined);
+  });
+
+  it('keeps Booker-entered actual delivery rates when provided', async () => {
+    currentUser = {
+      name: 'Booker', email: 'booker@example.com', role: 'Booker', permissions: '',
+      status: 'Active', authenticatedAt: ''
+    };
+    tripApi.getDeliveryData.and.resolveTo({
+      trip: { _demoId: 'trip-12', status: 'In transit', feedUnit: 'kg' },
+      supplierPickups: [],
+      supplierReceipts: [],
+      destinations: [{
+        vendorDestinationId: '51', orderedBroiler: 5, orderedCulls: 1,
+        broilerRate: 100, cullsRate: 30, feedRate: 20
+      }],
+      deliveries: [],
+      mortalities: [],
+      loadedBroiler: 5, loadedCulls: 1, loadedBirds: 6
+    });
+    tripApi.saveVendorDelivery.and.resolveTo('delivery-1');
+
+    await service.saveDelivery('trip-12', '51', {
+      broiler: 5, broilerWeight: 10, broilerRate: 125,
+      culls: 1, cullsWeight: 2, cullsRate: 50,
+      feed: 0, feedWeight: 0, feedRate: 27,
+      remarks: '', reason: ''
+    });
+
+    expect(tripApi.saveVendorDelivery).toHaveBeenCalledWith('trip-12', '51', jasmine.objectContaining({
+      broilerRate: 125, cullsRate: 50, feedRate: 27
+    }), undefined);
+  });
+
   it('saves delivery quantities and weights above the planned stop amounts', async () => {
     tripApi.getDeliveryData.and.resolveTo({
       trip: { _demoId: 'trip-12', status: 'In transit', feedUnit: 'kg' },
@@ -279,7 +341,7 @@ describe('TripService', () => {
 
   it('recalculates and persists pickup totals for multiple vendors', async () => {
     const summary = summarizeTrip(input);
-    expect(summary).toEqual({ vendors: 1, broiler: 12, culls: 2, feed: 10, birds: 14, grandTotal: 1460 });
+    expect(summary).toEqual({ vendors: 1, broiler: 12, broilerWeight: 0, culls: 2, cullsWeight: 0, feed: 10, feedWeight: 0, birds: 14, totalWeight: 0, dropBroilerWeight: 0, dropCullsWeight: 0, dropFeedWeight: 0, dropTotalWeight: 0, grandTotal: 1460 });
 
     const multiVendorInput: CreateTripInput = {
       ...input,
@@ -294,7 +356,7 @@ describe('TripService', () => {
       ]
     };
     const multiSummary = summarizeTrip(multiVendorInput);
-    expect(multiSummary).toEqual({ vendors: 2, broiler: 20, culls: 3, feed: 15, birds: 23, grandTotal: 2475 });
+    expect(multiSummary).toEqual({ vendors: 2, broiler: 20, broilerWeight: 0, culls: 3, cullsWeight: 0, feed: 15, feedWeight: 0, birds: 23, totalWeight: 0, grandTotal: 2475 });
 
     const created = await service.createTrip(multiVendorInput, 'Sales Manager');
 
@@ -381,6 +443,36 @@ describe('TripService', () => {
         broiler: { quantity: 1.5, rate: 1 }
       }]
     }, 'Sales Manager')).toBeRejectedWithError('Broiler quantity must be a non-negative whole number.');
+  });
+
+  it('totals entered pickup weights separately from quantities', () => {
+    const summary = summarizeTrip({
+      ...input,
+      vendorPickups: [{
+        vendorId: 'suppliers-1',
+        broiler: { quantity: 12, weight: 24.5, rate: 100 },
+        culls: { quantity: 2, weight: 3.25, rate: 30 },
+        feed: { quantity: 10, weight: 50, rate: 20 }
+      }],
+      vendorDeliveries: [{
+        vendorDestinationId: 'destination-1',
+        broilerQuantity: 10, broilerWeight: 20, broilerRate: 1,
+        cullsQuantity: 2, cullsWeight: 5.5, cullsRate: 1,
+        feedQuantity: 8, feedWeight: 40, feedRate: 1
+      }]
+    });
+
+    expect(summary.broiler).toBe(12);
+    expect(summary.broilerWeight).toBe(24.5);
+    expect(summary.culls).toBe(2);
+    expect(summary.cullsWeight).toBe(3.25);
+    expect(summary.feed).toBe(10);
+    expect(summary.feedWeight).toBe(50);
+    expect(summary.totalWeight).toBe(77.75);
+    expect(summary.dropBroilerWeight).toBe(20);
+    expect(summary.dropFeedWeight).toBe(40);
+    expect(summary.dropCullsWeight).toBe(5.5);
+    expect(summary.dropTotalWeight).toBe(65.5);
   });
 
   it('shows empty and invalid totals as finite non-negative values', () => {

@@ -66,6 +66,36 @@ describe('TripDeliveriesComponent payments', () => {
     );
   });
 
+  it('sorts delivery payment party options alphabetically for buyer receipts and supplier payouts', () => {
+    component.allDeliveryVendors = [
+      { _demoId: '52', name: 'zeta vendor' },
+      { _demoId: '51', name: 'Alpha vendor' },
+      { _demoId: '53', name: 'Beta vendor' }
+    ];
+    component.allSuppliers = [
+      { _demoId: '32', name: 'zeta supplier' },
+      { _demoId: '31', name: 'Alpha supplier' },
+      { _demoId: '33', name: 'Beta supplier' }
+    ];
+
+    component.paymentType = 'BUYER_RECEIPT';
+    expect(component.paymentParties.map((party) => party.name)).toEqual(['Alpha vendor', 'Beta vendor', 'zeta vendor']);
+
+    component.paymentType = 'SELLER_PAYOUT';
+    expect(component.paymentParties.map((party) => party.name)).toEqual(['Alpha supplier', 'Beta supplier', 'zeta supplier']);
+  });
+
+  it('sorts available delivery vendors alphabetically while excluding existing destinations', () => {
+    component.allDeliveryVendors = [
+      { _demoId: '52', name: 'zeta vendor' },
+      { _demoId: '51', name: 'Alpha vendor' },
+      { _demoId: '53', name: 'Beta vendor' }
+    ];
+    component.destinations = [{ vendorId: '53' }];
+
+    expect(component.availableStopVendors.map((vendor) => vendor['name'])).toEqual(['Alpha vendor', 'zeta vendor']);
+  });
+
   it('loads only payments belonging to the selected trip', async () => {
     await component.ngOnInit();
 
@@ -506,4 +536,18 @@ describe('TripDeliveriesComponent payments', () => {
       jasmine.objectContaining({ isDeleted: true, isActive: false, serverUpdated: true })
     ]);
   });
+  it('allows Booker to enter actual rates in the vendor delivery option without granting supplier pickup rate access', () => {
+    component.rolePermissions.can.and.callFake((resource: string, action: string) =>
+      resource === 'trips' && action === 'update'
+    );
+    Object.defineProperty(component.auth, 'currentUser', {
+      configurable: true,
+      get: () => ({ role: 'Booker' })
+    });
+    component.trip = { _demoId: '12', status: 'In transit' };
+
+    expect(component.canEditActualDelivery).toBeTrue();
+    expect(component.canEditActualRates).toBeFalse();
+  });
+
 });

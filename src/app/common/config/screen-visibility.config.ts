@@ -154,8 +154,9 @@ export const roleVisibility: Record<string, RoleVisibility> = {
   Booker: {
     resources: ['trips', 'deliveries', 'vehicles', 'payments', 'expenses', 'employees', 'suppliers', 'vendor-destinations'],
     actions: {
-      create: ['trips', 'payments', 'expenses', 'suppliers', 'vendor-destinations'],
-      update: ['trips', 'deliveries', 'payments', 'expenses'],
+      create: ['trips', 'payments', 'expenses', 'suppliers', 'vendor-destinations', 'vehicles', 'employees'],
+      update: ['trips', 'deliveries', 'payments', 'expenses', 'employees', 'vehicles', 'suppliers', 'vendor-destinations'],
+      delete: ['employees', 'vehicles', 'suppliers', 'vendor-destinations'],
       transition: ['trips', 'deliveries']
     }
   },
