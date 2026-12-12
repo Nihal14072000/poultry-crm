@@ -17,10 +17,11 @@ export class RolePermissionService {
   can(resource: string, action: PermissionAction = 'read'): boolean {
     const user = this.auth.currentUser;
     if (!user || user.status.toLowerCase() !== 'active') return false;
-    // Booker permissions are centrally defined by the role template. Older user
-    // sessions may contain a stale resources/actions snapshot, so use the current
-    // Booker policy rather than hiding newly granted actions in the UI.
-    if (user.role === 'Booker') return canRoleAccess(user.role, resource, action);
+    // These employee roles use centrally defined permissions. Ignore stale
+    // session snapshots so their current role policy is applied consistently.
+    if (['Booker', 'Supervisor', 'Labour'].includes(user.role)) {
+      return canRoleAccess(user.role, resource, action);
+    }
     if (Array.isArray(user.resources)) {
       if (!user.resources.includes(resource)) return false;
       return action === 'read' || !!user.actions?.[action]?.includes(resource);
@@ -61,7 +62,7 @@ export class RolePermissionService {
 
   get roleNames(): string[] {
     return Object.keys(roleVisibility)
-      .filter((role) => !['Authenticated', 'Supervisor'].includes(role))
+      .filter((role) => !['Authenticated', 'Supervisor', 'Labour'].includes(role))
       .sort((left, right) => left.localeCompare(right));
   }
 

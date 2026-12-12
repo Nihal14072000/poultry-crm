@@ -35,7 +35,7 @@ describe('RolePermissionService', () => {
   });
 
   it('routes delivery-only roles to deliveries and roles without access to access denied', () => {
-    for (const role of ['Driver', 'Supervisor']) {
+    for (const role of ['Driver', 'Supervisor', 'Labour']) {
       currentUser.role = role;
       expect(service.canAccessRoute('deliveries')).toBeTrue();
       expect(service.canAccessRoute('trips')).toBeFalse();
