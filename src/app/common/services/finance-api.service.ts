@@ -16,6 +16,7 @@ export interface PaymentInput {
   paymentDate: string;
   paymentMethod: PaymentMethod;
   reference?: string;
+  billNumber?: string;
   status: PaymentStatus;
   note?: string;
   tripId?: number;
@@ -148,6 +149,7 @@ export class FinanceApiService {
       ...(status ? { status } : {}),
       tripId: value['tripId'] ?? (trip && typeof trip === 'object' ? (trip as FinanceRecord)['id'] : undefined),
       reference: value['externalReference'] ?? value['reference'],
+      billNumber: value['billNumber'],
       partyId: value['partyId'] ?? buyingPartyId ?? sellingPartyId,
       ...(buyingPartyId != null || sellingPartyId != null
         ? { partyRole: buyingPartyId != null ? 'BUYING' : 'SELLING' }
