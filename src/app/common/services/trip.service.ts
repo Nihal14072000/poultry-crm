@@ -410,7 +410,7 @@ export class TripService {
     const role = this.auth.currentUser?.role;
     const canEditCompletedPickup = !!existing && (
       (role === 'Organization Admin' && this.rolePermissions.can('trips', 'update')) ||
-      (role === 'Supervisor' && this.rolePermissions.can('deliveries', 'update'))
+      (['Supervisor', 'Labour'].includes(role) && this.rolePermissions.can('deliveries', 'update'))
     );
     if (String(data.trip['status']) === 'Completed' && !canEditCompletedPickup) {
       throw new Error('Only Organization Admins or Supervisors can edit existing supplier pickups on a completed trip.');
