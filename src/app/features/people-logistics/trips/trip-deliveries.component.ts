@@ -123,6 +123,7 @@ export class TripDeliveriesComponent implements OnInit {
   paymentDate = new Date().toISOString().slice(0, 10);
   paymentMethod: PaymentMethod = 'UPI';
   paymentReference = '';
+  paymentBillNumber = '';
   showPaymentForm = false;
   showQrCodeModal = false;
   editingPaymentId = '';
@@ -543,6 +544,7 @@ export class TripDeliveriesComponent implements OnInit {
     this.paymentDate = String(payment['paymentDate'] ?? '').slice(0, 10);
     this.paymentMethod = payment['paymentMethod'] as PaymentMethod;
     this.paymentReference = String(payment['reference'] ?? payment['externalReference'] ?? '');
+    this.paymentBillNumber = String(payment['billNumber'] ?? '');
     this.showPaymentForm = false;
   }
   paymentId(payment: FinanceRecord): string {
@@ -555,6 +557,7 @@ export class TripDeliveriesComponent implements OnInit {
     this.paymentDate = new Date().toISOString().slice(0, 10);
     this.paymentMethod = 'UPI';
     this.paymentReference = '';
+    this.paymentBillNumber = '';
     this.showPaymentForm = false;
   }
   editMortality(record: TripRecord): void {
@@ -1195,6 +1198,7 @@ export class TripDeliveriesComponent implements OnInit {
       const input = {
         paymentType: this.paymentType, partyId: Number(partyId), partyRole: selectedPartyRole, amount: this.paymentAmount,
         paymentDate: this.paymentDate, paymentMethod: this.paymentMethod, reference: this.paymentReference,
+        billNumber: this.paymentBillNumber.trim(),
         status: editing ? status : 'COMPLETED', tripId: Number(this.id(this.trip))
       };
       if (editing) await this.finance.updatePayment(this.editingPaymentId, input);
