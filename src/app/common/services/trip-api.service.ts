@@ -109,6 +109,22 @@ interface ApiTripDeliveryDetailsResponse {
   expenses?: ExpenseRecord[];
 }
 
+export interface DeliveryInvoiceRecord {
+  id: number;
+  tripId: number;
+  vendorDeliveryId: number;
+  sellingPartyId: number;
+  sellingPartyName?: string;
+  sellingPartyPhone?: string;
+  invoiceNumber: string;
+  totalBillAmount: number;
+  outstandingBalance: number;
+  amountReceived: number;
+  balanceDue: number;
+  pdfPath: string;
+  updatedAt: string;
+}
+
 export interface TripDeliveryData {
   trip: TripRecord;
   supplierPickups: TripVendorPickup[];
@@ -721,6 +737,33 @@ export class TripApiService {
   getMortalityImageBlob(mortalityId: string): Promise<Blob> {
     return firstValueFrom(
       this.http.get(`${this.baseUrl}/mortalities/${this.parseId(mortalityId)}/image`, { responseType: 'blob' })
+    );
+  }
+
+  getTenantFeatures(): Promise<Record<string, boolean>> {
+    return firstValueFrom(
+      this.http.get<Record<string, boolean>>(`${this.baseUrl}/tenants/current/config`)
+    );
+  }
+
+  getTripInvoices(tripId: string): Promise<DeliveryInvoiceRecord[]> {
+    return firstValueFrom(
+      this.http.get<DeliveryInvoiceRecord[]>(`${this.baseUrl}/trips/${this.parseId(tripId)}/invoices`)
+    );
+  }
+
+  generateDeliveryInvoice(tripId: string, vendorDeliveryId: string): Promise<DeliveryInvoiceRecord> {
+    return firstValueFrom(
+      this.http.post<DeliveryInvoiceRecord>(
+        `${this.baseUrl}/trips/${this.parseId(tripId)}/vendor-deliveries/${this.parseId(vendorDeliveryId)}/invoice`,
+        {}
+      )
+    );
+  }
+
+  getInvoicePdfBlob(invoiceId: number): Promise<Blob> {
+    return firstValueFrom(
+      this.http.get(`${this.baseUrl}/invoices/${invoiceId}/pdf`, { responseType: 'blob' })
     );
   }
 
