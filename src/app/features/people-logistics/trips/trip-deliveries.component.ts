@@ -399,7 +399,7 @@ export class TripDeliveriesComponent implements OnInit {
     return ['Organization Admin', 'Supervisor'].includes(this.auth.currentUser?.role ?? '');
   }
   get canViewActualSales(): boolean {
-    return ['Organization Admin', 'Supervisor'].includes(this.auth.currentUser?.role ?? '');
+    return ['Organization Admin', 'Supervisor', 'Labour'].includes(this.auth.currentUser?.role ?? '');
   }
   get canViewDestinationRates(): boolean {
     return this.auth.currentUser?.role === 'Organization Admin';

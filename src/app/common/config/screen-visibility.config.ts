@@ -151,6 +151,10 @@ export const roleVisibility: Record<string, RoleVisibility> = {
     resources: ['dashboard', 'deliveries'],
     actions: { update: ['deliveries'], transition: ['deliveries'] }
   },
+  Labour: {
+    resources: ['dashboard', 'deliveries'],
+    actions: { update: ['deliveries'], transition: ['deliveries'] }
+  },
   Booker: {
     resources: ['trips', 'deliveries', 'vehicles', 'payments', 'expenses', 'employees', 'suppliers', 'vendor-destinations'],
     actions: {

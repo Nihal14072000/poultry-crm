@@ -482,7 +482,7 @@ export class TripService {
     const role = this.auth.currentUser?.role ?? '';
     const canEditExistingDelivery = !!existingDeliveryId && (
       (role === 'Organization Admin' && this.rolePermissions.can('trips', 'update')) ||
-      (role === 'Supervisor' && this.rolePermissions.can('deliveries', 'update'))
+      (['Supervisor', 'Labour'].includes(role) && this.rolePermissions.can('deliveries', 'update'))
     );
     if (existingDeliveryId && !canEditExistingDelivery) {
       throw new Error('You do not have permission to edit actual vendor deliveries.');
