@@ -269,6 +269,43 @@
     </div>
   }
     </section>
+    @if (canViewActualSales && deliveryInvoiceEnabled) {
+      <section class="panel">
+        <div class="section-heading"><div><span class="step">INVOICES</span><h2>Party invoices <app-info-popover title="Party invoices" content="Generate or regenerate PDF invoices for each recorded party delivery and share them via WhatsApp." /></h2></div></div>
+        @if (deliveries.length) {
+          <div class="table-wrap"><table class="no-sticky-columns"><thead><tr><th>PARTY</th><th>INVOICE NUMBER</th><th>GENERATE INVOICE</th><th>SHARE TO WHATSAPP</th></tr></thead><tbody>
+            @for (destination of destinations; track id(destination)) {
+              @for (delivery of entries(id(destination)); track id(delivery)) {
+                <tr>
+                  <td><strong>{{ destination['vendorName'] }}</strong></td>
+                  <td>
+                    @if (invoiceForDelivery(id(delivery)); as inv) {
+                      <button class="link-button" type="button" (click)="openInvoicePdf(inv)">{{ inv.invoiceNumber }}</button>
+                    } @else {
+                      <span>Not generated</span>
+                    }
+                  </td>
+                  <td>
+                    @if (invoiceForDelivery(id(delivery)); as inv) {
+                      <button class="button button-secondary" type="button" (click)="generateOrRegenerateInvoice(id(delivery))" [disabled]="saving || generatingInvoiceForId === id(delivery)">{{ generatingInvoiceForId === id(delivery) ? 'Generating…' : 'Regenerate invoice' }}</button>
+                    } @else {
+                      <button class="button button-primary" type="button" (click)="generateOrRegenerateInvoice(id(delivery))" [disabled]="saving || generatingInvoiceForId === id(delivery)">{{ generatingInvoiceForId === id(delivery) ? 'Generating…' : 'Generate invoice' }}</button>
+                    }
+                  </td>
+                  <td>
+                    @if (invoiceForDelivery(id(delivery)); as inv) {
+                      <button class="button button-secondary" type="button" (click)="shareInvoiceToWhatsApp(inv, destination)" [disabled]="saving || generatingInvoiceForId === id(delivery)">Share to WhatsApp</button>
+                    } @else {
+                      <button class="button button-secondary" type="button" disabled>Share to WhatsApp</button>
+                    }
+                  </td>
+                </tr>
+              }
+            }
+          </tbody></table></div>
+        } @else { <p class="empty">Record an actual delivery for a party before generating invoices.</p> }
+      </section>
+    }
     <section class="panel payment-panel">
       <div class="section-heading"><div><span class="step">TRIP EXPENSES</span><h2>Trip expenses <app-info-popover title="Trip expenses" content="Record costs incurred during this trip, such as transport, loading, fuel, market fees or other expenses. Each expense is linked to the active trip; the total shows the sum of recorded trip expenses. You can edit or delete an expense from this list." /></h2></div><button class="button button-secondary" type="button" (click)="toggleExpenseForm()" [disabled]="saving">{{ showExpenseForm ? 'Cancel' : tripExpenses.length ? 'Add another expense' : 'Add expense' }}</button></div>
       

@@ -10,7 +10,7 @@ import { SessionAuthService } from '../../../common/services/session-auth.servic
 import { RolePermissionService } from '../../../common/services/role-permission.service';
 import { FinanceApiService, FinanceRecord, PaymentMethod, PaymentType } from '../../../common/services/finance-api.service';
 import { StatusPillPipe } from '../../../common/pipes/status-pill.pipe';
-import { TripApiService } from '../../../common/services/trip-api.service';
+import { TripApiService, DeliveryInvoiceRecord } from '../../../common/services/trip-api.service';
 import { ExpenseApiService, ExpenseRecord } from '../../../common/services/expenses-api.service';
 import { ToastService } from '../../../common/services/toast.service';
 
@@ -124,6 +124,9 @@ export class TripDeliveriesComponent implements OnInit {
   paymentMethod: PaymentMethod = 'UPI';
   paymentReference = '';
   paymentBillNumber = '';
+  tripInvoices: DeliveryInvoiceRecord[] = [];
+  generatingInvoiceForId = '';
+  deliveryInvoiceEnabled = false;
   showPaymentForm = false;
   showQrCodeModal = false;
   editingPaymentId = '';
@@ -143,17 +146,23 @@ export class TripDeliveriesComponent implements OnInit {
       if (tripId) {
         this.readPendingSupplierPickups(tripId);
         this.readPendingVendorDeliveries(tripId);
-        const [data, payments, suppliersDirectory, deliveryVendorsDirectory] = await Promise.all([
+        const [data, payments, suppliersDirectory, deliveryVendorsDirectory, tenantFeatures] = await Promise.all([
           this.service.getDeliveryData(tripId, this.pendingPickupIds(), this.pendingDeliveryIds()),
           this.finance.paymentsForTrip(tripId),
           this.tripApi.getBuyingParties(),
-          this.tripApi.getSellingParties()
+          this.tripApi.getSellingParties(),
+          this.tripApi.getTenantFeatures().catch(() => ({} as Record<string, boolean>))
         ]);
+        this.deliveryInvoiceEnabled = !!tenantFeatures['delivery_invoice_enabled'];
+        const invoices = this.deliveryInvoiceEnabled
+          ? await this.tripApi.getTripInvoices(tripId).catch(() => [])
+          : [];
         this.trip = data.trip; this.destinations = data.destinations; this.deliveries = data.deliveries; this.mortalities = data.mortalities;
         this.supplierPickups = data.supplierPickups; this.supplierReceipts = data.supplierReceipts;
         this.orderTypeNames = new Map((data.orderTypes ?? []).map((ot) => [Number(ot.id), ot.name]));
         this.tripPayments = payments;
         this.tripExpenses = data.expenses;
+        this.tripInvoices = invoices;
         this.allSuppliers = suppliersDirectory.filter((party) => this.isAvailablePaymentParty(party)) as TripRecord[];
         this.allDeliveryVendors = deliveryVendorsDirectory.filter((party) => this.isAvailablePaymentParty(party)) as TripRecord[];
         this.supplierReceiptForms = data.supplierPickups.map((pickup) => {
@@ -1213,6 +1222,74 @@ export class TripDeliveriesComponent implements OnInit {
     } catch (e) { this.toast.error(e instanceof Error ? e.message : 'Payment could not be recorded.'); }
     finally { this.saving = false; }
   }
+  invoiceForDelivery(vendorDeliveryId: string): DeliveryInvoiceRecord | undefined {
+    return this.tripInvoices.find((inv) => String(inv.vendorDeliveryId) === vendorDeliveryId);
+  }
+
+  async generateOrRegenerateInvoice(vendorDeliveryId: string): Promise<void> {
+    if (!this.trip || !vendorDeliveryId || this.generatingInvoiceForId) return;
+    const hadInvoice = !!this.invoiceForDelivery(vendorDeliveryId);
+    this.generatingInvoiceForId = vendorDeliveryId;
+    try {
+      const saved = await this.tripApi.generateDeliveryInvoice(this.id(this.trip), vendorDeliveryId);
+      const rest = this.tripInvoices.filter((inv) => String(inv.vendorDeliveryId) !== vendorDeliveryId);
+      this.tripInvoices = [...rest, saved];
+      this.toast.success(hadInvoice ? 'Invoice regenerated.' : 'Invoice generated.');
+    } catch (e: unknown) {
+      const httpErr = e as { error?: { message?: string; detail?: string }; message?: string };
+      const msg = httpErr?.error?.message || httpErr?.error?.detail || (e instanceof Error ? e.message : 'Could not generate invoice.');
+      this.toast.error(msg);
+    } finally {
+      this.generatingInvoiceForId = '';
+    }
+  }
+
+  async openInvoicePdf(invoice: DeliveryInvoiceRecord): Promise<void> {
+    try {
+      const blob = await this.tripApi.getInvoicePdfBlob(invoice.id);
+      const url = URL.createObjectURL(blob);
+      window.open(url, '_blank', 'noopener');
+      setTimeout(() => URL.revokeObjectURL(url), 60_000);
+    } catch (e) {
+      this.toast.error(e instanceof Error ? e.message : 'Unable to open invoice PDF.');
+    }
+  }
+
+  async shareInvoiceToWhatsApp(invoice: DeliveryInvoiceRecord, destination: TripRecord): Promise<void> {
+    try {
+      const blob = await this.tripApi.getInvoicePdfBlob(invoice.id);
+      const safeFilename = `${invoice.invoiceNumber.replace(/[^a-zA-Z0-9._-]+/g, '_')}.pdf`;
+      const pdfFile = new File([blob], safeFilename, { type: 'application/pdf' });
+      const partyName = invoice.sellingPartyName || String(destination['vendorName'] ?? 'Customer');
+      const text = [
+        `Invoice: ${invoice.invoiceNumber}`,
+        `Party: ${partyName}`,
+        `Total Bill: ₹${Number(invoice.totalBillAmount ?? 0).toFixed(2)}`,
+        `Amount Received: ₹${Number(invoice.amountReceived ?? 0).toFixed(2)}`,
+        `Balance Due: ₹${Number(invoice.balanceDue ?? 0).toFixed(2)}`
+      ].join('\n');
+
+      const nav = navigator as Navigator & { canShare?: (data: ShareData) => boolean };
+      if (nav.share && nav.canShare?.({ files: [pdfFile] })) {
+        await nav.share({ files: [pdfFile], title: invoice.invoiceNumber, text });
+        return;
+      }
+
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = safeFilename;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 60_000);
+
+      const rawPhone = String(invoice.sellingPartyPhone ?? destination['phone'] ?? '').replace(/\D/g, '');
+      const waTarget = rawPhone ? `https://wa.me/${rawPhone.length === 10 ? '91' + rawPhone : rawPhone}` : 'https://wa.me/';
+      window.open(`${waTarget}?text=${encodeURIComponent(text)}`, '_blank', 'noopener');
+    } catch (e) {
+      this.toast.error(e instanceof Error ? e.message : 'Unable to share invoice.');
+    }
+  }
+
   async deletePayment(payment: FinanceRecord): Promise<void> {
     const paymentId = String(payment['id'] ?? payment['paymentId'] ?? '');
     if (!paymentId || this.saving || payment['isDeleted'] === true) return;
