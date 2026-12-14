@@ -499,6 +499,9 @@ export class CreateTripComponent implements OnInit {
       if (line.orderTypeId === null) continue;
       const ot = this.activeOrderTypes.find((item) => item.id === line.orderTypeId);
       const name = (ot?.name ?? '').trim().toLowerCase();
+      if (name.includes('cull')) {
+        line.weight = line.quantity;
+      }
       if (name === 'broiler') {
         stop.broilerQuantity = line.quantity; stop.broilerWeight = line.weight; stop.broilerRate = line.rate;
       } else if (name === 'culls') {
@@ -654,6 +657,12 @@ export class CreateTripComponent implements OnInit {
     this.syncPickupKinds(pickup);
   }
 
+  isCullsOrderTypeId(orderTypeId: number | null): boolean {
+    if (orderTypeId === null) return false;
+    const ot = this.activeOrderTypes.find((item) => item.id === orderTypeId);
+    return (ot?.name ?? '').trim().toLowerCase().includes('cull');
+  }
+
   syncPickupKinds(pickup: VendorPickupForm): void {
     pickup.broiler = { quantity: 0, weight: 0, rate: 0 };
     pickup.culls = { quantity: 0, weight: 0, rate: 0 };
@@ -663,6 +672,9 @@ export class CreateTripComponent implements OnInit {
       if (line.orderTypeId === null) continue;
       const ot = this.activeOrderTypes.find((item) => item.id === line.orderTypeId);
       const name = (ot?.name ?? '').trim().toLowerCase();
+      if (name.includes('cull')) {
+        line.weight = line.quantity;
+      }
       if (name === 'broiler' || name === 'culls' || name === 'feed') {
         pickup[name] = {
           quantity: line.quantity,
