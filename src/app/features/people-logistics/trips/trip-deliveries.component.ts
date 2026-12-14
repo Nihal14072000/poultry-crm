@@ -314,6 +314,14 @@ export class TripDeliveriesComponent implements OnInit {
     if (typeof window !== 'undefined') window.sessionStorage.removeItem(this.pendingDeliveryStorageKey(tripId));
   }
   number(value: unknown): number { const parsed = Number(value ?? 0); return Number.isFinite(parsed) ? parsed : 0; }
+  isCullsOrderType(name: string | undefined): boolean {
+    return String(name ?? '').trim().toLowerCase().includes('cull');
+  }
+  syncCullsLineWeight(line: { name: string; quantity: number | null; weight: number | null }): void {
+    if (this.isCullsOrderType(line.name)) {
+      line.weight = line.quantity;
+    }
+  }
   get currentDestination(): TripRecord | undefined { return this.destinations.find((destination) => this.id(destination) === this.activeOrderId); }
   get canModifyDeliveries(): boolean {
     return this.rolePermissions.can('deliveries', 'update') || this.rolePermissions.can('deliveries', 'transition');
