@@ -148,6 +148,7 @@ export class FinanceApiService {
       ...(paymentType ? { paymentType } : {}),
       ...(status ? { status } : {}),
       tripId: value['tripId'] ?? (trip && typeof trip === 'object' ? (trip as FinanceRecord)['id'] : undefined),
+      tripNumber: value['tripNumber'] ?? (trip && typeof trip === 'object' ? (trip as FinanceRecord)['tripNumber'] : undefined),
       reference: value['externalReference'] ?? value['reference'],
       billNumber: value['billNumber'],
       partyId: value['partyId'] ?? buyingPartyId ?? sellingPartyId,

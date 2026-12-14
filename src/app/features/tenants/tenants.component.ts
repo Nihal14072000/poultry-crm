@@ -36,6 +36,13 @@ export class TenantsComponent implements OnInit {
   editingId: number | null = null;
   editName = '';
 
+  selectedConfigTenantId: number | null = null;
+  configLoading = false;
+  configSaving = false;
+  tenantConfigs: { key: string; enabled: boolean }[] = [];
+  newConfigKey = '';
+  newConfigEnabled = true;
+
   constructor(
     private readonly http: HttpClient,
     private readonly toast: ToastService
@@ -52,6 +59,10 @@ export class TenantsComponent implements OnInit {
       next: (rows) => {
         this.tenants = rows ?? [];
         this.loading = false;
+        if (this.tenants.length && this.selectedConfigTenantId === null) {
+          this.selectedConfigTenantId = this.tenants[0].id;
+          this.loadTenantConfig();
+        }
       },
       error: (err: HttpErrorResponse) => {
         this.error = err.error?.message || err.message || 'Unable to load tenants.';
@@ -155,6 +166,66 @@ export class TenantsComponent implements OnInit {
       error: (err: HttpErrorResponse) => {
         this.saving = false;
         this.error = err.error?.message || err.message || 'Unable to update tenant.';
+      }
+    });
+  }
+
+  selectConfigTenant(tenant: TenantRecord): void {
+    this.selectedConfigTenantId = tenant.id;
+    this.loadTenantConfig();
+  }
+
+  loadTenantConfig(): void {
+    if (!this.selectedConfigTenantId) {
+      this.tenantConfigs = [];
+      return;
+    }
+    this.configLoading = true;
+    this.http.get<Record<string, boolean>>(`${this.baseUrl}/${this.selectedConfigTenantId}/config`).subscribe({
+      next: (flags) => {
+        this.tenantConfigs = Object.entries(flags ?? {}).map(([key, enabled]) => ({ key, enabled: !!enabled }));
+        this.configLoading = false;
+      },
+      error: (err: HttpErrorResponse) => {
+        this.configLoading = false;
+        this.toast.error(err.error?.message || err.message || 'Unable to load tenant config.');
+      }
+    });
+  }
+
+  toggleTenantConfig(item: { key: string; enabled: boolean }): void {
+    if (!this.selectedConfigTenantId || this.configSaving) return;
+    const nextValue = !item.enabled;
+    this.saveTenantConfigValue(item.key, nextValue);
+  }
+
+  addOrUpdateCustomConfig(): void {
+    const key = this.newConfigKey.trim();
+    if (!this.selectedConfigTenantId || !key || this.configSaving) return;
+    this.saveTenantConfigValue(key, this.newConfigEnabled, () => {
+      this.newConfigKey = '';
+      this.newConfigEnabled = true;
+    });
+  }
+
+  private saveTenantConfigValue(key: string, enabled: boolean, onDone?: () => void): void {
+    if (!this.selectedConfigTenantId) return;
+    this.configSaving = true;
+    this.http.put(`${this.baseUrl}/${this.selectedConfigTenantId}/config/${encodeURIComponent(key)}`, {
+      value: String(enabled)
+    }).subscribe({
+      next: () => {
+        this.configSaving = false;
+        const exists = this.tenantConfigs.some((c) => c.key === key);
+        this.tenantConfigs = exists
+          ? this.tenantConfigs.map((c) => c.key === key ? { key, enabled } : c)
+          : [...this.tenantConfigs, { key, enabled }];
+        this.toast.success(`Updated "${key}" to ${enabled ? 'enabled' : 'disabled'}.`);
+        onDone?.();
+      },
+      error: (err: HttpErrorResponse) => {
+        this.configSaving = false;
+        this.toast.error(err.error?.message || err.message || 'Unable to update tenant config.');
       }
     });
   }

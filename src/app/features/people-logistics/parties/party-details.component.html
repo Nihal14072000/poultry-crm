@@ -63,7 +63,7 @@
                   <td>{{ paymentText(payment, 'paymentMethod', 'method') }}</td>
                   <td>{{ paymentText(payment, 'reference', 'externalReference', 'paymentReference') }}</td>
                   <td>{{ paymentText(payment, 'status') }}</td>
-                  <td>{{ paymentText(payment, 'tripId') }}</td>
+                  <td>{{ paymentText(payment, 'tripNumber', 'tripId') }}</td>
                 </tr>
               } @empty {
                 <tr><td colspan="6" class="empty">No payments have been recorded for this party.</td></tr>

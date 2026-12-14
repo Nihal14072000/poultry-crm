@@ -46,6 +46,8 @@ thead th { color:#4a504b; font-size:9px; letter-spacing:.4px; white-space:nowrap
 .destination-disclosure-icon { display:block; height:9px; transform:rotate(180deg); transition:transform .15s ease; width:9px; }
 .destination-disclosure-icon.expanded { transform:rotate(0); }
 .destination-actual-amount { color:#315f45; display:inline-block; font-size:9px; font-weight:600; margin-left:6px; }
+.destination-bill-number { color:#1d4ed8; display:inline-block; font-size:9px; font-weight:600; margin-left:6px; }
+.bill-no-link { color:#1d4ed8; font-weight:600; }
 .destination-expanded { padding:14px; }
 .destination-expanded-heading { align-items:center; display:flex; gap:12px; justify-content:space-between; }
 .destination-expanded-heading strong { color:#405047; display:block; font-size:11px; }

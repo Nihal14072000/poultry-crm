@@ -76,6 +76,7 @@
                     <button class="link-button muted" type="button" (click)="cancelEdit()" [disabled]="saving">Cancel</button>
                   } @else {
                     <button class="link-button" type="button" (click)="startEdit(tenant)" [disabled]="saving">Edit</button>
+                    <button class="link-button" type="button" (click)="selectConfigTenant(tenant)" [disabled]="saving">Config</button>
                     <button class="link-button" type="button" (click)="toggleStatus(tenant)" [disabled]="saving">
                       {{ isTenantActive(tenant) ? 'Deactivate' : 'Activate' }}
                     </button>
@@ -86,6 +87,72 @@
           </tbody>
         </table>
       </div>
+    }
+  </section>
+
+  <section class="panel">
+    <div class="section-heading">
+      <h2>Tenant configuration</h2>
+    </div>
+    <form class="tenant-form" (ngSubmit)="addOrUpdateCustomConfig()">
+      <label>
+        <span>Tenant</span>
+        <select name="configTenantId" [(ngModel)]="selectedConfigTenantId" (ngModelChange)="loadTenantConfig()" [disabled]="configLoading || configSaving">
+          @for (tenant of tenants; track tenant.id) {
+            <option [ngValue]="tenant.id">{{ tenant.name }} (#{{ tenant.id }})</option>
+          }
+        </select>
+      </label>
+      <label>
+        <span>Config key</span>
+        <input name="newConfigKey" maxlength="100" [(ngModel)]="newConfigKey" placeholder="e.g. delivery_invoice_enabled" [disabled]="configSaving || !selectedConfigTenantId">
+      </label>
+      <label>
+        <span>Value</span>
+        <select name="newConfigEnabled" [(ngModel)]="newConfigEnabled" [disabled]="configSaving || !selectedConfigTenantId">
+          <option [ngValue]="true">Enabled (true)</option>
+          <option [ngValue]="false">Disabled (false)</option>
+        </select>
+      </label>
+      <div class="form-actions">
+        <button class="button button-primary" type="submit" [disabled]="configSaving || !selectedConfigTenantId || !newConfigKey.trim()">
+          {{ configSaving ? 'Saving…' : 'Save config' }}
+        </button>
+      </div>
+    </form>
+    @if (configLoading) {
+      <p class="empty">Loading tenant configuration…</p>
+    } @else if (tenantConfigs.length) {
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>CONFIG KEY</th>
+              <th>STATUS</th>
+              <th>ACTION</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (item of tenantConfigs; track item.key) {
+              <tr>
+                <td><code>{{ item.key }}</code></td>
+                <td>
+                  <span class="status status-pill" [class.inactive]="!item.enabled">
+                    {{ item.enabled ? 'Enabled' : 'Disabled' }}
+                  </span>
+                </td>
+                <td>
+                  <button class="link-button" type="button" (click)="toggleTenantConfig(item)" [disabled]="configSaving">
+                    {{ item.enabled ? 'Disable' : 'Enable' }}
+                  </button>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    } @else {
+      <p class="empty">Select a tenant to view and update its configuration.</p>
     }
   </section>
 </main>

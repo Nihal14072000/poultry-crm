@@ -475,7 +475,7 @@ export class TripService {
     return pickupId;
   }
 
-  async saveDelivery(tripId: string, vendorDestinationId: string, input: { broiler: number; broilerWeight: number; broilerRate?: number; culls: number; cullsWeight: number; cullsRate?: number; feed: number; feedWeight: number; feedRate?: number; remarks: string; reason: string; orderLines?: Array<{ orderTypeId: number; orderTypeName?: string; quantity: number; weight: number; rate: number }> }, pendingSupplierPickupIds: string[] = [], pendingVendorDeliveryIds: string[] = [], existingDeliveryId?: string): Promise<string> {
+  async saveDelivery(tripId: string, vendorDestinationId: string, input: { broiler: number; broilerWeight: number; broilerRate?: number; culls: number; cullsWeight: number; cullsRate?: number; feed: number; feedWeight: number; feedRate?: number; remarks: string; reason: string; billNumber?: string; orderLines?: Array<{ orderTypeId: number; orderTypeName?: string; quantity: number; weight: number; rate: number }> }, pendingSupplierPickupIds: string[] = [], pendingVendorDeliveryIds: string[] = [], existingDeliveryId?: string): Promise<string> {
     this.assertDeliveryWriteRole();
     const data = await this.getDeliveryData(tripId, pendingSupplierPickupIds, pendingVendorDeliveryIds);
     if (data.supplierPickups.some((pickup) => !data.supplierReceipts.some((receipt) => String(receipt['vendorId'] ?? '') === pickup.vendorId))) throw new Error('Record actual receipts for every supplier before entering vendor deliveries.');
@@ -576,6 +576,7 @@ export class TripService {
       culls: input.culls, cullsWeight, cullsRate,
       feed, feedWeight, feedRate,
       note: [input.reason.trim(), input.remarks.trim()].filter(Boolean).join(' · '),
+      billNumber: (input.billNumber ?? '').trim(),
       ...(normalizedOrderLines ? { orderLines: normalizedOrderLines } : {})
     }, existingDeliveryId);
     await this.tripApi.linkVendorDeliveries(tripId, [deliveryId]);
