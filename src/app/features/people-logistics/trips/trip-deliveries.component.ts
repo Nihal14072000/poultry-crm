@@ -123,7 +123,7 @@ export class TripDeliveriesComponent implements OnInit {
   paymentDate = new Date().toISOString().slice(0, 10);
   paymentMethod: PaymentMethod = 'UPI';
   paymentReference = '';
-  paymentBillNumber = '';
+  deliveryBillNumber = '';
   tripInvoices: DeliveryInvoiceRecord[] = [];
   generatingInvoiceForId = '';
   deliveryInvoiceEnabled = false;
@@ -561,7 +561,6 @@ export class TripDeliveriesComponent implements OnInit {
     this.paymentDate = String(payment['paymentDate'] ?? '').slice(0, 10);
     this.paymentMethod = payment['paymentMethod'] as PaymentMethod;
     this.paymentReference = String(payment['reference'] ?? payment['externalReference'] ?? '');
-    this.paymentBillNumber = String(payment['billNumber'] ?? '');
     this.showPaymentForm = false;
   }
   paymentId(payment: FinanceRecord): string {
@@ -574,7 +573,6 @@ export class TripDeliveriesComponent implements OnInit {
     this.paymentDate = new Date().toISOString().slice(0, 10);
     this.paymentMethod = 'UPI';
     this.paymentReference = '';
-    this.paymentBillNumber = '';
     this.showPaymentForm = false;
   }
   editMortality(record: TripRecord): void {
@@ -735,6 +733,34 @@ export class TripDeliveriesComponent implements OnInit {
       return plannedLines.reduce((sum, l) => this.isFeedOrderType(l.orderTypeId) ? sum : sum + l.quantity, 0);
     }
     return this.number(destination['orderedBroiler']) + this.number(destination['orderedCulls']);
+  }
+
+  destinationPlannedQty(destination: TripRecord): number {
+    const lines = this.destinationPlannedLines(destination);
+    if (lines.length) {
+      return lines.reduce((sum, l) => sum + l.quantity, 0);
+    }
+    return this.number(destination['orderedBroiler']) + this.number(destination['orderedCulls']);
+  }
+
+  destinationPlannedWeight(destination: TripRecord): number {
+    const lines = this.destinationPlannedLines(destination);
+    if (lines.length) {
+      return lines.reduce((sum, l) => sum + l.weight, 0);
+    }
+    return this.number(destination['orderedBroilerWeight']) +
+      this.number(destination['orderedCullsWeight']) +
+      this.number(destination['orderedFeedWeight']);
+  }
+
+  destinationDeliveredQty(destinationId: string): number {
+    const destEntries = this.entries(destinationId);
+    const hasOrderLines = destEntries.some((e) => this.parseOrderLines(e['orderLines']).length > 0);
+    if (hasOrderLines) {
+      return destEntries.reduce((sum, entry) =>
+        sum + this.parseOrderLines(entry['orderLines']).reduce((lSum, l) => lSum + l.quantity, 0), 0);
+    }
+    return this.delivered(destinationId, 'broiler') + this.delivered(destinationId, 'culls');
   }
 
   private destinationDeliveredBirdQty(destinationId: string): number {
@@ -1009,7 +1035,7 @@ export class TripDeliveriesComponent implements OnInit {
       weight: 0,
       rate: line.rate
     }));
-    this.remarks = ''; this.reason = ''; this.error = '';
+    this.remarks = ''; this.reason = ''; this.deliveryBillNumber = ''; this.error = '';
   }
   editActualDelivery(delivery: TripRecord): void {
     if (!this.canEditActualDelivery) return;
@@ -1050,9 +1076,10 @@ export class TripDeliveriesComponent implements OnInit {
       : [];
     this.reason = '';
     this.remarks = String(delivery['remarks'] ?? delivery['reason'] ?? '');
+    this.deliveryBillNumber = String(delivery['billNumber'] ?? '');
     this.error = '';
   }
-  cancelEntry(): void { this.activeOrderId = ''; this.editingDeliveryId = ''; this.deliveryLines = []; }
+  cancelEntry(): void { this.activeOrderId = ''; this.editingDeliveryId = ''; this.deliveryLines = []; this.deliveryBillNumber = ''; }
   async startTrip(): Promise<void> {
     if (!this.trip || !this.canStartTrip || this.saving) return;
     this.saving = true; this.error = '';
@@ -1081,7 +1108,7 @@ export class TripDeliveriesComponent implements OnInit {
         broiler: Number(this.broiler), broilerWeight: Number(this.broilerWeight), broilerRate: Number(this.broilerRate),
         culls: Number(this.culls), cullsWeight: Number(this.cullsWeight), cullsRate: Number(this.cullsRate),
         feed: Number(this.feed), feedWeight: Number(this.feedWeight), feedRate: Number(this.feedRate),
-        remarks: this.remarks, reason: this.reason,
+        remarks: this.remarks, reason: this.reason, billNumber: this.deliveryBillNumber.trim(),
         ...(hasPositiveOrderLines ? {
           orderLines: this.deliveryLines
             .filter((l) => l.orderTypeId > 0)
@@ -1215,7 +1242,6 @@ export class TripDeliveriesComponent implements OnInit {
       const input = {
         paymentType: this.paymentType, partyId: Number(partyId), partyRole: selectedPartyRole, amount: this.paymentAmount,
         paymentDate: this.paymentDate, paymentMethod: this.paymentMethod, reference: this.paymentReference,
-        billNumber: this.paymentBillNumber.trim(),
         status: editing ? status : 'COMPLETED', tripId: Number(this.id(this.trip))
       };
       if (editing) await this.finance.updatePayment(this.editingPaymentId, input);

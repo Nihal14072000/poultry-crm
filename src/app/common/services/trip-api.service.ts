@@ -69,6 +69,7 @@ interface ApiSupplierPickup extends Record<string, unknown> {
   buyingParty?: ApiParty;
   actualOrders?: ApiActualOrder[];
   note?: string;
+  billNumber?: string;
   isActive?: boolean;
   isDeleted?: boolean;
 }
@@ -79,6 +80,7 @@ interface ApiVendorDelivery extends Record<string, unknown> {
   sellingPartyId?: number;
   actualOrders?: ApiActualOrder[];
   note?: string;
+  billNumber?: string;
   createDate?: string;
   isActive?: boolean;
   isDeleted?: boolean;
@@ -581,7 +583,7 @@ export class TripApiService {
   async saveSupplierPickup(
     tripId: string,
     vendorId: string,
-    input: { broiler: number; broilerWeight: number; broilerRate: number; culls: number; cullsWeight: number; cullsRate: number; feed: number; feedWeight: number; feedRate: number; note: string; orderLines?: Array<{ orderTypeId: number; quantity: number; weight: number; rate: number }> },
+    input: { broiler: number; broilerWeight: number; broilerRate: number; culls: number; cullsWeight: number; cullsRate: number; feed: number; feedWeight: number; feedRate: number; note: string; billNumber?: string; orderLines?: Array<{ orderTypeId: number; quantity: number; weight: number; rate: number }> },
     existingId?: string
   ): Promise<string> {
     const supplierId = this.parseId(vendorId);
@@ -654,7 +656,7 @@ export class TripApiService {
   async saveVendorDelivery(
     tripId: string,
     vendorId: string,
-    input: { broiler: number; broilerWeight: number; broilerRate: number; culls: number; cullsWeight: number; cullsRate: number; feed: number; feedWeight: number; feedRate: number; note: string; orderLines?: Array<{ orderTypeId: number; quantity: number; weight: number; rate: number }> },
+    input: { broiler: number; broilerWeight: number; broilerRate: number; culls: number; cullsWeight: number; cullsRate: number; feed: number; feedWeight: number; feedRate: number; note: string; billNumber?: string; orderLines?: Array<{ orderTypeId: number; quantity: number; weight: number; rate: number }> },
     existingId?: string
   ): Promise<string> {
     const sellingPartyId = this.parseId(vendorId);
@@ -677,14 +679,15 @@ export class TripApiService {
           { kind: 'culls', quantity: input.culls, weight: input.cullsWeight, rate: input.cullsRate },
           { kind: 'feed', quantity: input.feed, weight: input.feedWeight, rate: input.feedRate }
         ]);
+    const billNumber = (input.billNumber ?? '').trim();
     const vendorDeliveryId = existingId
       ? this.parseId(existingId)
       : this.parseId(String((await firstValueFrom(this.http.post<{ id: number }>(`${this.baseUrl}/vendor-deliveries`, {
-        sellingPartyId, note: input.note.trim(), isActive: true, isDeleted: false
+        sellingPartyId, note: input.note.trim(), billNumber, isActive: true, isDeleted: false
       }))).id));
     if (existingId) {
       await firstValueFrom(this.http.put(`${this.baseUrl}/vendor-deliveries/${vendorDeliveryId}`, {
-        id: vendorDeliveryId, sellingPartyId, note: input.note.trim(), isActive: true, isDeleted: false
+        id: vendorDeliveryId, sellingPartyId, note: input.note.trim(), billNumber, isActive: true, isDeleted: false
       }));
     }
     await firstValueFrom(this.http.put(`${this.baseUrl}/vendor-deliveries/${vendorDeliveryId}/orders`, orders));
@@ -1109,6 +1112,7 @@ export class TripApiService {
     const orderLines = this.mapOrderLines(delivery.actualOrders ?? []);
     const base: TripRecord = {
       ...this.actualOrderRecord(String(delivery.id ?? ''), String(delivery.sellingParty?.id ?? ''), String(delivery.sellingParty?.name ?? ''), orders, String(delivery.note ?? '')),
+      billNumber: String(delivery.billNumber ?? ''),
       deliveredAt: String(delivery.createDate ?? '')
     };
     if (orderLines.length) {
