@@ -95,6 +95,7 @@ export class TripDeliveriesComponent implements OnInit {
   statusFilter = '';
   activeOrderId = '';
   expandedDestinationIds = new Set<string>();
+  expandedDestinationTotal = false;
   editingDeliveryId = '';
   broiler = 0;
   broilerWeight = 0;
@@ -932,6 +933,28 @@ export class TripDeliveriesComponent implements OnInit {
         total: this.deliveryLineSales(destId, kind)
       };
     });
+  }
+
+  totalDestinationActualLines(): Array<{ orderTypeId: number; name: string; quantity: number; weight: number; total: number }> {
+    const totals = new Map<number, { name: string; quantity: number; weight: number; total: number }>();
+    for (const destination of this.destinations) {
+      for (const line of this.destinationActualLines(destination)) {
+        const current = totals.get(line.orderTypeId) ?? { name: line.name, quantity: 0, weight: 0, total: 0 };
+        current.quantity += line.quantity;
+        current.weight += line.weight;
+        current.total += line.total;
+        totals.set(line.orderTypeId, current);
+      }
+    }
+    return [...totals.entries()]
+      .map(([orderTypeId, line]) => ({ orderTypeId, ...line }))
+      .filter((line) => line.quantity > 0 || line.weight > 0 || line.total > 0)
+      .sort((a, b) => a.name.localeCompare(b.name));
+  }
+
+  toggleDestinationTotalDetails(): void {
+    if (!this.canExpandDestinationDetails) return;
+    this.expandedDestinationTotal = !this.expandedDestinationTotal;
   }
 
   supplierActualSummary(vendorId: string, kind: 'broiler' | 'culls' | 'feed'): string {
