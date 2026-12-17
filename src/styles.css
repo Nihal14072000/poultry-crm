@@ -97,14 +97,6 @@ th button,thead button,.sort-button { box-shadow:none; }
     border-collapse: separate;
     border-spacing: 0;
   }
-  table:not(.no-sticky-columns) th:first-child:not([colspan]),
-  table:not(.no-sticky-columns) td:first-child:not([colspan]) {
-    background: #fff;
-    box-shadow: 2px 0 6px -2px rgba(25, 59, 42, .1);
-    left: 0;
-    position: sticky;
-    z-index: 2;
-  }
   table:not(.no-sticky-columns) th:last-child:not([colspan]),
   table:not(.no-sticky-columns) td:last-child:not([colspan]) {
     background: #fff;
@@ -113,13 +105,10 @@ th button,thead button,.sort-button { box-shadow:none; }
     right: 0;
     z-index: 2;
   }
-  table:not(.no-sticky-columns) thead th:first-child:not([colspan]),
   table:not(.no-sticky-columns) thead th:last-child:not([colspan]) {
     background: #fcfdfa;
     z-index: 3;
   }
-  table:not(.no-sticky-columns) tfoot th:first-child:not([colspan]),
-  table:not(.no-sticky-columns) tfoot td:first-child:not([colspan]),
   table:not(.no-sticky-columns) tfoot th:last-child:not([colspan]),
   table:not(.no-sticky-columns) tfoot td:last-child:not([colspan]) {
     background: #f8faf7;

@@ -3,6 +3,7 @@ import { InfoPopoverComponent } from '../../../common/components/info-popover/in
 import { CommonModule } from '@angular/common';
 import { Component, HostListener, OnInit } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { TripRecord, TripVendorPickup, TRIP_WEIGHT_RECONCILIATION_TOLERANCE_KG } from '../../../common/models/trip.model';
 import { TripService } from '../../../common/services/trip.service';
@@ -128,11 +129,22 @@ export class TripDeliveriesComponent implements OnInit {
   tripInvoices: DeliveryInvoiceRecord[] = [];
   generatingInvoiceForId = '';
   deliveryInvoiceEnabled = false;
+  groupedTripPaymentsEnabled = false;
+  expandedPaymentGroupKeys = new Set<string>();
+  inlineAddGroupKey = '';
+  showViewBillsModal = false;
+  activeInvoicePdfSafeUrl: SafeResourceUrl | null = null;
+  activeInvoicePdfObjectUrl = '';
+  activeInvoiceTitle = '';
+  loadingInvoicePdf = false;
+  activeInvoiceVendorDeliveryId = '';
+  activeInvoiceDestination: TripRecord | null = null;
+  activeInvoiceRecord: DeliveryInvoiceRecord | null = null;
   showPaymentForm = false;
   showQrCodeModal = false;
   editingPaymentId = '';
 
-  constructor(private readonly service: TripService, private readonly finance: FinanceApiService, private readonly expensesApi: ExpenseApiService, private readonly tripApi: TripApiService, private readonly route: ActivatedRoute, private readonly router: Router, readonly auth: SessionAuthService, readonly rolePermissions: RolePermissionService, private readonly toast: ToastService) {}
+  constructor(private readonly service: TripService, private readonly finance: FinanceApiService, private readonly expensesApi: ExpenseApiService, private readonly tripApi: TripApiService, private readonly route: ActivatedRoute, private readonly router: Router, readonly auth: SessionAuthService, readonly rolePermissions: RolePermissionService, private readonly toast: ToastService, private readonly sanitizer: DomSanitizer) {}
 
   async ngOnInit(): Promise<void> {
     const state = this.router.getCurrentNavigation()?.extras.state as { successMessage?: string } | undefined;
@@ -155,6 +167,7 @@ export class TripDeliveriesComponent implements OnInit {
           this.tripApi.getTenantFeatures().catch(() => ({} as Record<string, boolean>))
         ]);
         this.deliveryInvoiceEnabled = !!tenantFeatures['delivery_invoice_enabled'];
+        this.groupedTripPaymentsEnabled = !!tenantFeatures['grouped_trip_payments_enabled'];
         const invoices = this.deliveryInvoiceEnabled
           ? await this.tripApi.getTripInvoices(tripId).catch(() => [])
           : [];
@@ -566,6 +579,83 @@ export class TripDeliveriesComponent implements OnInit {
   }
   paymentId(payment: FinanceRecord): string {
     return String(payment['id'] ?? payment['paymentId'] ?? '');
+  }
+  get groupedTripPayments(): Array<{
+    key: string;
+    paymentType: PaymentType;
+    partyIdKey: string;
+    partyName: string;
+    totalAmount: number;
+    methodSummary: string;
+    items: FinanceRecord[];
+  }> {
+    const groups = new Map<string, {
+      key: string;
+      paymentType: PaymentType;
+      partyIdKey: string;
+      partyName: string;
+      totalAmount: number;
+      methods: Set<string>;
+      items: FinanceRecord[];
+    }>();
+    for (const payment of this.tripPayments) {
+      const pType: PaymentType = payment['paymentType'] === 'SELLER_PAYOUT' ? 'SELLER_PAYOUT' : 'BUYER_RECEIPT';
+      const role = this.paymentPartyRole(payment);
+      const rawPartyId = String(payment['partyId'] ?? payment['buyingPartyId'] ?? payment['sellingPartyId'] ?? '');
+      const partyIdKey = `${role}:${rawPartyId}`;
+      const key = `${pType}|${partyIdKey}`;
+      let group = groups.get(key);
+      if (!group) {
+        group = {
+          key,
+          paymentType: pType,
+          partyIdKey,
+          partyName: this.paymentPartyName(payment),
+          totalAmount: 0,
+          methods: new Set<string>(),
+          items: []
+        };
+        groups.set(key, group);
+      }
+      group.items.push(payment);
+      if (payment['isDeleted'] !== true) {
+        group.totalAmount += this.number(payment['amount']);
+        const method = String(payment['paymentMethod'] ?? '').trim();
+        if (method) group.methods.add(method === 'UPI' ? 'PhonePe / UPI' : method === 'CASH' ? 'Cash' : method.replace('_', ' '));
+      }
+    }
+    return Array.from(groups.values()).map((g) => ({
+      key: g.key,
+      paymentType: g.paymentType,
+      partyIdKey: g.partyIdKey,
+      partyName: g.partyName,
+      totalAmount: Math.round(g.totalAmount * 100) / 100,
+      methodSummary: `${Array.from(g.methods).join(', ') || '—'} (${g.items.length})`,
+      items: g.items
+    }));
+  }
+  isPaymentGroupExpanded(key: string): boolean {
+    return this.expandedPaymentGroupKeys.has(key) ||
+      this.groupedTripPayments.some((g) => g.key === key && g.items.some((item) => this.paymentId(item) === this.editingPaymentId));
+  }
+  togglePaymentGroup(key: string): void {
+    if (this.expandedPaymentGroupKeys.has(key)) this.expandedPaymentGroupKeys.delete(key);
+    else this.expandedPaymentGroupKeys.add(key);
+  }
+  addMorePaymentForGroup(group: { key: string; paymentType: PaymentType; partyIdKey: string }): void {
+    this.editingPaymentId = '';
+    this.showPaymentForm = false;
+    this.inlineAddGroupKey = group.key;
+    this.paymentType = group.paymentType;
+    this.paymentPartyId = group.partyIdKey;
+    this.paymentAmount = null;
+    this.paymentDate = new Date().toISOString().slice(0, 10);
+    this.paymentMethod = 'UPI';
+    this.paymentReference = '';
+  }
+  cancelInlineAddGroup(): void {
+    this.inlineAddGroupKey = '';
+    this.cancelPaymentEdit();
   }
   cancelPaymentEdit(): void {
     this.editingPaymentId = '';
@@ -1245,7 +1335,7 @@ export class TripDeliveriesComponent implements OnInit {
     this.tripPayments = await this.finance.paymentsForTrip(this.id(this.trip));
   }
 
-  async savePayment(): Promise<void> {
+  async savePayment(keepFormOpenForParty = false): Promise<void> {
     if (!this.trip || this.saving || !this.paymentPartyId || !this.paymentAmount || this.paymentAmount <= 0) {
       this.error = 'Select a party and enter a positive payment amount.';
       return;
@@ -1269,7 +1359,23 @@ export class TripDeliveriesComponent implements OnInit {
       };
       if (editing) await this.finance.updatePayment(this.editingPaymentId, input);
       else await this.finance.createPayment(input);
-      this.cancelPaymentEdit();
+      if (keepFormOpenForParty && !editing) {
+        const savedType = this.paymentType;
+        const savedPartyId = this.paymentPartyId;
+        const groupKey = `${savedType}|${savedPartyId}`;
+        this.expandedPaymentGroupKeys.add(groupKey);
+        this.paymentAmount = null;
+        this.paymentReference = '';
+        this.paymentMethod = this.paymentMethod === 'CASH' ? 'UPI' : 'CASH';
+        if (this.inlineAddGroupKey === groupKey) {
+          this.showPaymentForm = false;
+        } else {
+          this.showPaymentForm = true;
+        }
+      } else {
+        this.inlineAddGroupKey = '';
+        this.cancelPaymentEdit();
+      }
       this.toast.success(editing ? 'Payment updated successfully.' : 'Payment created successfully.');
       try {
         await this.refreshTripPaymentHistory();
@@ -1283,15 +1389,57 @@ export class TripDeliveriesComponent implements OnInit {
     return this.tripInvoices.find((inv) => String(inv.vendorDeliveryId) === vendorDeliveryId);
   }
 
+  deliveryForPaymentParty(partyIdKey: string): TripRecord | undefined {
+    const [role, partyId] = partyIdKey.split(':', 2);
+    if (role !== 'SELLING' || !partyId) return undefined;
+    return this.deliveries.find((d) => String(d['vendorDestinationId'] ?? '') === partyId);
+  }
+
+  deliveryForPayment(payment: FinanceRecord): TripRecord | undefined {
+    const role = this.paymentPartyRole(payment);
+    const partyId = String(payment['partyId'] ?? payment['buyingPartyId'] ?? payment['sellingPartyId'] ?? '');
+    return this.deliveryForPaymentParty(`${role}:${partyId}`);
+  }
+
+  async viewPaymentBillPdf(payment: FinanceRecord): Promise<void> {
+    const role = this.paymentPartyRole(payment);
+    const partyId = String(payment['partyId'] ?? payment['buyingPartyId'] ?? payment['sellingPartyId'] ?? '');
+    await this.viewPartyBillPdf(`${role}:${partyId}`);
+  }
+
+  async viewPartyBillPdf(partyIdKey: string): Promise<void> {
+    const delivery = this.deliveryForPaymentParty(partyIdKey);
+    if (!delivery) {
+      this.toast.error('No vendor delivery recorded for this party yet.');
+      return;
+    }
+    const vdId = this.id(delivery);
+    this.activeInvoiceVendorDeliveryId = vdId;
+    this.activeInvoiceDestination = this.destinations.find((d) => this.id(d) === String(delivery['vendorDestinationId'] ?? '')) ?? null;
+    await this.generateOrRegenerateInvoice(vdId);
+  }
+
+  closeViewBillsModal(): void {
+    this.showViewBillsModal = false;
+    this.activeInvoicePdfSafeUrl = null;
+    this.activeInvoiceTitle = '';
+    this.activeInvoiceVendorDeliveryId = '';
+    this.activeInvoiceDestination = null;
+    this.activeInvoiceRecord = null;
+    if (this.activeInvoicePdfObjectUrl) {
+      URL.revokeObjectURL(this.activeInvoicePdfObjectUrl);
+      this.activeInvoicePdfObjectUrl = '';
+    }
+  }
+
   async generateOrRegenerateInvoice(vendorDeliveryId: string): Promise<void> {
     if (!this.trip || !vendorDeliveryId || this.generatingInvoiceForId) return;
-    const hadInvoice = !!this.invoiceForDelivery(vendorDeliveryId);
     this.generatingInvoiceForId = vendorDeliveryId;
     try {
       const saved = await this.tripApi.generateDeliveryInvoice(this.id(this.trip), vendorDeliveryId);
       const rest = this.tripInvoices.filter((inv) => String(inv.vendorDeliveryId) !== vendorDeliveryId);
       this.tripInvoices = [...rest, saved];
-      this.toast.success(hadInvoice ? 'Invoice regenerated.' : 'Invoice generated.');
+      await this.openInvoicePdf(saved);
     } catch (e: unknown) {
       const httpErr = e as { error?: { message?: string; detail?: string }; message?: string };
       const msg = httpErr?.error?.message || httpErr?.error?.detail || (e instanceof Error ? e.message : 'Could not generate invoice.');
@@ -1302,13 +1450,21 @@ export class TripDeliveriesComponent implements OnInit {
   }
 
   async openInvoicePdf(invoice: DeliveryInvoiceRecord): Promise<void> {
+    this.loadingInvoicePdf = true;
     try {
       const blob = await this.tripApi.getInvoicePdfBlob(invoice.id);
-      const url = URL.createObjectURL(blob);
-      window.open(url, '_blank', 'noopener');
-      setTimeout(() => URL.revokeObjectURL(url), 60_000);
+      if (this.activeInvoicePdfObjectUrl) {
+        URL.revokeObjectURL(this.activeInvoicePdfObjectUrl);
+      }
+      this.activeInvoicePdfObjectUrl = URL.createObjectURL(blob);
+      this.activeInvoicePdfSafeUrl = this.sanitizer.bypassSecurityTrustResourceUrl(`${this.activeInvoicePdfObjectUrl}#view=FitH`);
+      this.activeInvoiceRecord = invoice;
+      this.activeInvoiceTitle = `${invoice.invoiceNumber}${invoice.sellingPartyName ? ' — ' + invoice.sellingPartyName : ''}`;
+      this.showViewBillsModal = true;
     } catch (e) {
       this.toast.error(e instanceof Error ? e.message : 'Unable to open invoice PDF.');
+    } finally {
+      this.loadingInvoicePdf = false;
     }
   }
 

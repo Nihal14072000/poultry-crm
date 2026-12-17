@@ -124,6 +124,7 @@ export interface DeliveryInvoiceRecord {
   amountReceived: number;
   balanceDue: number;
   pdfPath: string;
+  regenerationCount?: number;
   updatedAt: string;
 }
 
