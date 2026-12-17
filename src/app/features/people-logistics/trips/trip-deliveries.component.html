@@ -142,9 +142,9 @@
                             <section class="destination-expanded-section">
                               <h3>Proposed</h3>
                               <div class="destination-line-grid" [class.has-rates]="canViewDestinationRates">
-                                <span class="destination-line-header">ORDER TYPE</span><span class="destination-line-header">QTY</span><span class="destination-line-header">WT (KG)</span>@if (canViewDestinationRates) { <span class="destination-line-header">RATE (₹/KG)</span><span class="destination-line-header">TOTAL (₹)</span> }
+                                <span class="destination-line-header">ORDER TYPE</span><span class="destination-line-header">QTY</span><span class="destination-line-header">WT (KG)</span>@if (canViewDestinationRates) { <span class="destination-line-header">RATE (₹/KG)</span> }
                                 @for (line of destinationPlannedLines(destination); track line.orderTypeId) {
-                                  <span>{{ line.name }}</span><span>{{ line.quantity }}</span><span>{{ line.weight }} kg</span>@if (canViewDestinationRates) { <span>{{ line.rate | currency:'INR':'symbol':'1.2-2' }}/kg</span><span>{{ line.total | currency:'INR':'symbol':'1.2-2' }}</span> }
+                                  <span>{{ line.name }}</span><span>{{ line.quantity }}</span><span>{{ line.weight }} kg</span>@if (canViewDestinationRates) { <span>{{ line.rate | currency:'INR':'symbol':'1.2-2' }}/kg</span> }
                                 }
                                 @if (canViewDestinationRates) { <strong class="destination-line-total">Proposed sales</strong><strong>{{ destination['deliveryTotal'] | currency:'INR':'symbol':'1.2-2' }}</strong> }
                               </div>
