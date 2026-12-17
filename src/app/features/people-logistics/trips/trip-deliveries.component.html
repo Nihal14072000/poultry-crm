@@ -168,7 +168,35 @@
               }
             </tbody>
             @if (canViewDestinationRates || canViewActualSales) {
-              <tfoot><tr class="table-total-row"><td></td><th scope="row">TOTAL</th><td><strong>Actual sales · {{ totalDelivered() }} / {{ totalActualVendorDeliveryWeight() }} kg</strong></td><td>@if (canViewActualSales) { <strong>Actual sales · {{ actualSalesTotal() | currency:'INR':'symbol':'1.2-2' }}</strong> }</td><td colspan="3"></td></tr></tfoot>
+              <tfoot>
+                <tr class="table-total-row destination-summary-row" [attr.tabindex]="canExpandDestinationDetails ? 0 : null" [attr.aria-expanded]="canExpandDestinationDetails ? expandedDestinationTotal : null" [attr.aria-label]="canExpandDestinationDetails ? (expandedDestinationTotal ? 'Collapse' : 'Expand') + ' total delivery breakdown' : null" (click)="toggleDestinationTotalDetails()" (keydown.enter)="toggleDestinationTotalDetails()" (keydown.space)="canExpandDestinationDetails && $event.preventDefault(); toggleDestinationTotalDetails()">
+                  <td>@if (canExpandDestinationDetails) { <img class="destination-disclosure-icon" [class.expanded]="expandedDestinationTotal" src="assets/icons/actions/arrow-up.svg" alt="" aria-hidden="true"> }</td>
+                  <th scope="row">TOTAL</th>
+                  <td><strong>Actual delivery · {{ totalDelivered() }} Qty / {{ totalActualVendorDeliveryWeight() }} kg</strong></td>
+                  <td>@if (canViewActualSales) { <strong>Total sales · {{ actualSalesTotal() | currency:'INR':'symbol':'1.2-2' }}</strong> }</td>
+                  <td colspan="3"></td>
+                </tr>
+                @if (expandedDestinationTotal && canExpandDestinationDetails) {
+                  <tr class="destination-details-row">
+                    <td colspan="7">
+                      <div class="destination-expanded">
+                        <div class="destination-expanded-heading">
+                          <div><strong>Total actual delivery breakdown</strong><small>Combined quantities, delivered weight and sales across all vendor destinations.</small></div>
+                        </div>
+                        <div class="destination-expanded-section">
+                          <div class="destination-line-grid" [class.has-total-sales]="canViewActualSales">
+                            <span class="destination-line-header">ORDER TYPE</span><span class="destination-line-header">QTY</span><span class="destination-line-header">DELIVERY (KG)</span>@if (canViewActualSales) { <span class="destination-line-header">SALE (₹)</span> }
+                            @for (line of totalDestinationActualLines(); track line.orderTypeId) {
+                              <span>{{ line.name }}</span><span>{{ line.quantity }}</span><span>{{ line.weight | number:'1.2-2' }} kg</span>@if (canViewActualSales) { <span>{{ line.total | currency:'INR':'symbol':'1.2-2' }}</span> }
+                            }
+                            <strong class="destination-line-total">TOTAL</strong><strong>{{ totalDelivered() }}</strong><strong>{{ totalActualVendorDeliveryWeight() | number:'1.2-2' }} kg</strong>@if (canViewActualSales) { <strong>{{ actualSalesTotal() | currency:'INR':'symbol':'1.2-2' }}</strong> }
+                          </div>
+                        </div>
+                      </div>
+                    </td>
+                  </tr>
+                }
+              </tfoot>
             }
           </table>
         </div>
