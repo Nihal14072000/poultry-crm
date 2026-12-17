@@ -95,6 +95,7 @@ export class TripDeliveriesComponent implements OnInit {
   statusFilter = '';
   activeOrderId = '';
   expandedDestinationIds = new Set<string>();
+  totalDestinationDetailsExpanded = false;
   editingDeliveryId = '';
   broiler = 0;
   broilerWeight = 0;
@@ -723,6 +724,27 @@ export class TripDeliveriesComponent implements OnInit {
     if (this.isDestinationExpanded(destinationId)) this.expandedDestinationIds.delete(destinationId);
     else this.expandedDestinationIds.add(destinationId);
   }
+  toggleTotalDestinationDetails(): void {
+    if (!this.canExpandDestinationDetails) return;
+    this.totalDestinationDetailsExpanded = !this.totalDestinationDetailsExpanded;
+  }
+
+  totalActualOrderTypeLines(): Array<{ orderTypeId: number; name: string; quantity: number; weight: number; total: number }> {
+    const totals = new Map<number, { orderTypeId: number; name: string; quantity: number; weight: number; total: number }>();
+    for (const destination of this.destinations) {
+      for (const line of this.destinationActualLines(destination)) {
+        const current = totals.get(line.orderTypeId) ?? {
+          orderTypeId: line.orderTypeId, name: line.name, quantity: 0, weight: 0, total: 0
+        };
+        current.quantity += line.quantity;
+        current.weight += line.weight;
+        current.total += line.total;
+        totals.set(line.orderTypeId, current);
+      }
+    }
+    return [...totals.values()].sort((a, b) => a.name.localeCompare(b.name));
+  }
+
   private isFeedOrderType(orderTypeId: number): boolean {
     return (this.orderTypeNames.get(Number(orderTypeId)) ?? '').trim().toLowerCase().includes('feed');
   }
