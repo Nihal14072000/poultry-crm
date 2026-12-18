@@ -11,7 +11,12 @@
 .button-primary { background: #315f45; border: 1px solid #315f45; color: #fff; cursor: pointer; }
 .button-primary:disabled { cursor: not-allowed; opacity: .5; }
 .directory-card { background: #fff; border: 1px solid #e9ece7; border-radius: 9px; overflow: hidden; }
-.directory-toolbar { align-items: center; border-bottom: 1px solid #eef0ed; display: flex; justify-content: space-between; padding: 15px 17px; }
+.directory-toolbar { align-items: center; border-bottom: 1px solid #eef0ed; display: flex; flex-wrap: wrap; gap: 12px; justify-content: space-between; padding: 13px 17px; }
+.search-field { align-items: center; display: flex; flex: 1 1 260px; max-width: 380px; position: relative; }
+.search-field input { background: #fff; border: 1px solid #dfe5dd; border-radius: 6px; color: #34443a; font: inherit; font-size: 11px; height: 34px; padding: 0 28px 0 11px; width: 100%; }
+.search-field input:focus { border-color: #315f45; outline: none; }
+.search-clear { background: transparent; border: 0; color: #7d8780; cursor: pointer; font-size: 16px; line-height: 1; padding: 4px 6px; position: absolute; right: 4px; }
+.search-clear:hover { color: #34443a; }
 .record-count { color: #919a93; font-size: 9px; }
 .record-count strong { color: #415047; font-size: 11px; }
 .record-count span { color: #cad0ca; padding: 0 5px; }
