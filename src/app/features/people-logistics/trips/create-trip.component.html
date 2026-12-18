@@ -114,7 +114,7 @@
             </div>
             <div class="pickup-table-wrap">
               <table class="pickup-table">
-                <thead><tr><th>ORDER TYPE</th><th>QUANTITY</th><th>@if (hasBroilerPickupLine(vendorPickup)) { WEIGHT (KG) }</th><th></th></tr></thead>
+                <thead><tr><th>ORDER TYPE</th><th>QUANTITY</th><th>@if (hasBroilerPickupLine(vendorPickup)) { WEIGHT (KG) }</th>@if (canViewPickupFinancials) { <th>RATE (₹ / KG)</th> }<th></th></tr></thead>
                 <tbody>
                   @for (line of vendorPickup.lines; track line.key; let lineIndex = $index) {
                     <tr>
@@ -128,6 +128,7 @@
                       </td>
                       <td><input [name]="'pickup-quantity-' + vendorPickup.key + '-' + line.key" type="number" min="0" step="1" inputmode="numeric" [attr.aria-label]="'Vendor ' + (index + 1) + ' row ' + (lineIndex + 1) + ' quantity'" [(ngModel)]="line.quantity" (ngModelChange)="syncPickupKinds(vendorPickup)">@if (pickupLineQuantityError(line)) { <small class="field-error">{{ pickupLineQuantityError(line) }}</small> }</td>
                       <td>@if (isBroilerOrderTypeId(line.orderTypeId)) { <input [name]="'pickup-weight-' + vendorPickup.key + '-' + line.key" type="number" min="0" step="0.01" inputmode="decimal" [attr.aria-label]="'Vendor ' + (index + 1) + ' row ' + (lineIndex + 1) + ' weight in kilograms'" [(ngModel)]="line.weight" (ngModelChange)="syncPickupKinds(vendorPickup)">@if (pickupLineWeightError(line)) { <small class="field-error">{{ pickupLineWeightError(line) }}</small> } }</td>
+                      @if (canViewPickupFinancials) { <td><input [name]="'pickup-rate-' + vendorPickup.key + '-' + line.key" type="number" min="0" step="0.01" inputmode="decimal" [attr.aria-label]="'Vendor ' + (index + 1) + ' row ' + (lineIndex + 1) + ' rate in rupees per kilogram'" [(ngModel)]="line.rate" (ngModelChange)="syncPickupKinds(vendorPickup)">@if (pickupLineRateError(line)) { <small class="field-error">{{ pickupLineRateError(line) }}</small> }</td> }
                       <td>@if (vendorPickup.lines.length > 1) { <button class="remove-vendor" type="button" (click)="removePickupLine(vendorPickup, line.key)">Remove</button> }</td>
                     </tr>
                   }
@@ -157,7 +158,7 @@
             @if (selectedDeliveryVendor(stop); as destination) { <p class="field-hint destination-meta">{{ destination['address'] }} · {{ destination['contact'] || 'No contact' }} {{ destination['phone'] || '' }}</p> }
             <div class="pickup-table-wrap">
               <table class="pickup-table delivery-plan-table">
-                <thead><tr><th>ORDER TYPE</th><th>PLANNED QUANTITY</th><th>@if (hasBroilerDeliveryLine(stop)) { WEIGHT (KG) }</th><th></th></tr></thead>
+                <thead><tr><th>ORDER TYPE</th><th>PLANNED QUANTITY</th><th>@if (hasBroilerDeliveryLine(stop)) { WEIGHT (KG) }</th>@if (canViewDestinationRates) { <th>RATE (₹ / KG)</th> }<th></th></tr></thead>
                 <tbody>
                   @for (line of stop.lines; track line.key; let lineIndex = $index) {
                     <tr>
@@ -171,6 +172,7 @@
                       </td>
                       <td><input [name]="'delivery-qty-' + stop.key + '-' + line.key" type="number" min="0" step="1" inputmode="numeric" [attr.aria-label]="'Vendor Destination ' + (index + 1) + ' row ' + (lineIndex + 1) + ' planned quantity'" [(ngModel)]="line.quantity" (ngModelChange)="syncDeliveryKinds(stop)"></td>
                       <td>@if (isBroilerOrderTypeId(line.orderTypeId)) { <input [name]="'delivery-weight-' + stop.key + '-' + line.key" type="number" min="0" step="0.01" inputmode="decimal" [attr.aria-label]="'Vendor Destination ' + (index + 1) + ' row ' + (lineIndex + 1) + ' planned weight in kilograms'" [(ngModel)]="line.weight" (ngModelChange)="syncDeliveryKinds(stop)"> }</td>
+                      @if (canViewDestinationRates) { <td><input [name]="'delivery-rate-' + stop.key + '-' + line.key" type="number" min="0" step="0.01" inputmode="decimal" [attr.aria-label]="'Vendor Destination ' + (index + 1) + ' row ' + (lineIndex + 1) + ' rate in rupees per kilogram'" [(ngModel)]="line.rate" (ngModelChange)="syncDeliveryKinds(stop)">@if (pickupLineRateError(line)) { <small class="field-error">{{ pickupLineRateError(line) }}</small> }</td> }
                       <td>@if (stop.lines.length > 1) { <button class="remove-vendor" type="button" (click)="removeDeliveryLine(stop, line.key)">Remove</button> }</td>
                     </tr>
                   }
