@@ -772,6 +772,15 @@ export class TripDeliveriesComponent implements OnInit {
   get hasMissingDestinationDeliveries(): boolean {
     return this.destinations.some((destination) => !this.entries(this.id(destination)).length);
   }
+  get billNumberSortedDestinations(): TripRecord[] {
+    return [...this.destinations].sort((a, b) => {
+      const billA = String(this.entries(this.id(a))[0]?.['billNumber'] ?? '').trim();
+      const billB = String(this.entries(this.id(b))[0]?.['billNumber'] ?? '').trim();
+      if (!billA) return billB ? 1 : 0;
+      if (!billB) return -1;
+      return billA.localeCompare(billB, undefined, { numeric: true, sensitivity: 'base' });
+    });
+  }
   entries(destinationId: string): TripRecord[] { return this.deliveries.filter((item) => String(item['vendorDestinationId']) === destinationId); }
   delivered(destinationId: string, kind: 'broiler' | 'culls' | 'feed'): number { return this.entries(destinationId).reduce((sum, item) => sum + Number(item[kind] ?? 0), 0); }
   deliveredWeight(destinationId: string, kind: 'broiler' | 'culls' | 'feed'): number { return this.entries(destinationId).reduce((sum, item) => sum + Number(item[`${kind}Weight`] ?? 0), 0); }
