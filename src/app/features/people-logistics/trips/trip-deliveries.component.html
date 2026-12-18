@@ -109,7 +109,7 @@
           <table>
             <thead><tr><th aria-label="Expand or collapse row"></th><th>Vendor Destination</th><th>Proposed Order</th><th>Actual Order</th><th>BALANCE</th><th>STATUS</th><th>ACTION</th></tr></thead>
             <tbody>
-              @for (destination of destinations; track id(destination)) {
+              @for (destination of billNumberSortedDestinations; track id(destination)) {
                 <tr class="destination-summary-row" [attr.tabindex]="canExpandDestinationDetails ? 0 : null" [attr.aria-expanded]="canExpandDestinationDetails ? isDestinationExpanded(id(destination)) : null" [attr.aria-label]="canExpandDestinationDetails ? (isDestinationExpanded(id(destination)) ? 'Collapse' : 'Expand') + ' details for ' + destination['vendorName'] : null" (click)="toggleDestinationDetails(id(destination))" (keydown.enter)="toggleDestinationDetails(id(destination))" (keydown.space)="canExpandDestinationDetails && $event.preventDefault(); toggleDestinationDetails(id(destination))">
                   <td>@if (canExpandDestinationDetails) { <img class="destination-disclosure-icon" [class.expanded]="isDestinationExpanded(id(destination))" src="assets/icons/actions/arrow-up.svg" alt="" aria-hidden="true"> }</td>
                   <td><strong>{{ destination['vendorName'] }}</strong>@if (canViewActualSales && entries(id(destination)).length) { <small class="destination-actual-amount">{{ deliveryRevenue(id(destination)) | currency:'INR':'symbol':'1.0-2' }}</small> }</td>
