@@ -374,8 +374,8 @@ export class TripDeliveriesComponent implements OnInit {
   }
   newStopPlannedTotal(): number {
     return this.number(this.newStopBroilerWeight) * this.number(this.newStopBroilerRate)
-      + this.number(this.newStopCullsWeight) * this.number(this.newStopCullsRate)
-      + this.number(this.newStopFeedWeight) * this.number(this.newStopFeedRate);
+      + this.number(this.newStopCullsQty) * this.number(this.newStopCullsRate)
+      + this.number(this.newStopFeedQty) * this.number(this.newStopFeedRate);
   }
   async saveNewStop(): Promise<void> {
     if (!this.trip || !this.canAddVendorStop) return;
