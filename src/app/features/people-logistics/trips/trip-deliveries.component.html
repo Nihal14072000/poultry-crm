@@ -182,7 +182,7 @@
                           <div class="destination-line-grid" [class.has-total-sales]="canViewActualSales">
                             <span class="destination-line-header">ORDER TYPE</span><span class="destination-line-header">QTY</span><span class="destination-line-header">DELIVERY (KG)</span>@if (canViewActualSales) { <span class="destination-line-header">SALE (₹)</span> }
                             @for (line of totalDestinationActualLines(); track line.orderTypeId) {
-                              <span>{{ line.name }}</span><span>{{ line.quantity }}</span><span>{{ line.weight | number:'1.2-2' }} kg</span>@if (canViewActualSales) { <span>{{ line.total | currency:'INR':'symbol':'1.2-2' }}</span> }
+                              <span>{{ line.name }}</span><span>{{ line.quantity }}</span><span>@if (!usesQuantityAsWeight(line.name)) { {{ line.weight | number:'1.2-2' }} kg }</span>@if (canViewActualSales) { <span>{{ line.total | currency:'INR':'symbol':'1.2-2' }}</span> }
                             }
                             <strong class="destination-line-total">TOTAL</strong><strong>{{ totalDelivered() }}</strong><strong>{{ totalActualVendorDeliveryWeight() | number:'1.2-2' }} kg</strong>@if (canViewActualSales) { <strong>{{ actualSalesTotal() | currency:'INR':'symbol':'1.2-2' }}</strong> }
                           </div>
