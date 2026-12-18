@@ -657,6 +657,8 @@ export class CreateTripComponent implements OnInit {
     this.syncPickupKinds(pickup);
   }
 
+  hasBroilerPickupLine(pickup: VendorPickupForm): boolean { return pickup.lines.some((line) => line.orderTypeId !== null && !this.usesQuantityAsWeightOrderTypeId(line.orderTypeId)); }
+  hasBroilerDeliveryLine(stop: VendorDeliveryForm): boolean { return stop.lines.some((line) => line.orderTypeId !== null && !this.usesQuantityAsWeightOrderTypeId(line.orderTypeId)); }
   usesQuantityAsWeightOrderTypeId(orderTypeId: number | null): boolean {
     if (orderTypeId === null) return false;
     const ot = this.activeOrderTypes.find((item) => item.id === orderTypeId);
