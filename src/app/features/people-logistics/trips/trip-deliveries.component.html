@@ -44,7 +44,7 @@
             <div class="pickup-entry-grid">
               @for (line of form.lines; track line.orderTypeId) {
                 <label>Actual {{ line.name }} qty (optional)<input type="number" min="0" step="1" [name]="'pickup-qty-' + form.vendorId + '-' + line.orderTypeId" [(ngModel)]="line.quantity" (ngModelChange)="syncLineWeight(line)" [disabled]="saving"></label>
-                <label>Actual {{ line.name }} kg (optional)<input type="number" min="0" step="0.01" [name]="'pickup-weight-' + form.vendorId + '-' + line.orderTypeId" [(ngModel)]="line.weight" [disabled]="saving || isCullsOrderType(line.name)"></label>
+                <label>Actual {{ line.name }} kg (optional)<input type="number" min="0" step="0.01" [name]="'pickup-weight-' + form.vendorId + '-' + line.orderTypeId" [(ngModel)]="line.weight" [disabled]="saving || usesQuantityAsWeight(line.name)"></label>
               }
               <label class="wide">Variance note (optional)<input [name]="'pickup-reason-' + form.vendorId" [(ngModel)]="form.reason" placeholder="Optional note about the actual receipt" [disabled]="saving"></label>
               <button class="button button-primary" type="button" (click)="saveSupplierReceipt(form)" [disabled]="saving">{{ saving ? 'Saving…' : supplierReceipt(form.vendorId) ? 'Update actual receipt' : 'Save actual receipt' }}</button>
@@ -109,7 +109,7 @@
                   <td>@if (canExpandDestinationDetails) { <img class="destination-disclosure-icon" [class.expanded]="isDestinationExpanded(id(destination))" src="assets/icons/actions/arrow-up.svg" alt="" aria-hidden="true"> }</td>
                   <td><strong>{{ destination['vendorName'] }}</strong>@if (canViewActualSales && entries(id(destination)).length) { <small class="destination-actual-amount">{{ deliveryRevenue(id(destination)) | currency:'INR':'symbol':'1.0-2' }}</small> }</td>
                   <td>{{ destinationPlannedQty(destination) }} Qty</td>
-                  <td>{{ destinationDeliveredQty(id(destination)) }} Qty@if (canViewActualSales) {  / {{ deliveryRevenue(id(destination)) | currency:'INR':'symbol':'1.0-2' }} }@if (entries(id(destination))[0]?.['billNumber']; as billNo) { <small class="destination-bill-number">Bill #{{ billNo }}</small> }</td>
+                  <td>{{ destinationDeliveredQty(id(destination)) }} Qty@if (canViewActualSales) {  / {{ deliveryRevenue(id(destination)) | currency:'INR':'symbol':'1.0-2' }} }@if (firstBillNumber(destination)) { <small class="destination-bill-number">Bill #{{ firstBillNumber(destination) }}</small> }</td>
                   <td>{{ remaining(destination) }}</td>
                   <td><span class="status status-pill" [ngClass]="destinationStatus(destination) | statusPill">{{ destinationStatus(destination) }}</span></td>
                   <td (click)="$event.stopPropagation()">

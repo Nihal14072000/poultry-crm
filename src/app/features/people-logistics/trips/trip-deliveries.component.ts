@@ -773,6 +773,10 @@ export class TripDeliveriesComponent implements OnInit {
   get hasMissingDestinationDeliveries(): boolean {
     return this.destinations.some((destination) => !this.entries(this.id(destination)).length);
   }
+  firstBillNumber(destination: TripRecord): string {
+    return String(this.entries(this.id(destination))[0]?.['billNumber'] ?? '').trim();
+  }
+
   get billNumberSortedDestinations(): TripRecord[] {
     return [...this.destinations].sort((a, b) => {
       const billA = String(this.entries(this.id(a))[0]?.['billNumber'] ?? '').trim();
