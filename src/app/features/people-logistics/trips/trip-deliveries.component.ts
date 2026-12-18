@@ -328,11 +328,12 @@ export class TripDeliveriesComponent implements OnInit {
     if (typeof window !== 'undefined') window.sessionStorage.removeItem(this.pendingDeliveryStorageKey(tripId));
   }
   number(value: unknown): number { const parsed = Number(value ?? 0); return Number.isFinite(parsed) ? parsed : 0; }
-  isCullsOrderType(name: string | undefined): boolean {
-    return String(name ?? '').trim().toLowerCase().includes('cull');
+  usesQuantityAsWeight(name: string | undefined): boolean {
+    const normalized = String(name ?? '').trim().toLowerCase();
+    return !!normalized && normalized !== 'broiler';
   }
-  syncCullsLineWeight(line: { name: string; quantity: number | null; weight: number | null }): void {
-    if (this.isCullsOrderType(line.name)) {
+  syncLineWeight(line: { name: string; quantity: number | null; weight: number | null }): void {
+    if (this.usesQuantityAsWeight(line.name)) {
       line.weight = line.quantity;
     }
   }

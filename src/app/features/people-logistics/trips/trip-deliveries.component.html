@@ -43,9 +43,8 @@
           @if (activePickupVendorId === form.vendorId) {
             <div class="pickup-entry-grid">
               @for (line of form.lines; track line.orderTypeId) {
-                <label>Actual {{ line.name }} qty (optional)<input type="number" min="0" step="1" [name]="'pickup-qty-' + form.vendorId + '-' + line.orderTypeId" [(ngModel)]="line.quantity" (ngModelChange)="syncCullsLineWeight(line)" [disabled]="saving"></label>
+                <label>Actual {{ line.name }} qty (optional)<input type="number" min="0" step="1" [name]="'pickup-qty-' + form.vendorId + '-' + line.orderTypeId" [(ngModel)]="line.quantity" (ngModelChange)="syncLineWeight(line)" [disabled]="saving"></label>
                 <label>Actual {{ line.name }} kg (optional)<input type="number" min="0" step="0.01" [name]="'pickup-weight-' + form.vendorId + '-' + line.orderTypeId" [(ngModel)]="line.weight" [disabled]="saving || isCullsOrderType(line.name)"></label>
-                @if (canEditActualRates) { <label>Actual {{ line.name }} rate (₹/kg)<input type="number" min="0" step="0.01" [name]="'pickup-rate-' + form.vendorId + '-' + line.orderTypeId" [(ngModel)]="line.rate" [disabled]="saving"></label> }
               }
               <label class="wide">Variance note (optional)<input [name]="'pickup-reason-' + form.vendorId" [(ngModel)]="form.reason" placeholder="Optional note about the actual receipt" [disabled]="saving"></label>
               <button class="button button-primary" type="button" (click)="saveSupplierReceipt(form)" [disabled]="saving">{{ saving ? 'Saving…' : supplierReceipt(form.vendorId) ? 'Update actual receipt' : 'Save actual receipt' }}</button>
@@ -71,13 +70,10 @@
             </label>
             <label>Broiler qty<input name="newStopBroilerQty" type="number" min="0" step="1" [(ngModel)]="newStopBroilerQty" [disabled]="saving"></label>
             <label>Broiler weight (kg)<input name="newStopBroilerWeight" type="number" min="0" step="0.01" [(ngModel)]="newStopBroilerWeight" [disabled]="saving"></label>
-            @if (canViewDestinationRates) { <label>Broiler rate (₹/kg)<input name="newStopBroilerRate" type="number" min="0" step="0.01" [(ngModel)]="newStopBroilerRate" [disabled]="saving"></label> }
             <label>Culls qty<input name="newStopCullsQty" type="number" min="0" step="1" [(ngModel)]="newStopCullsQty" [disabled]="saving"></label>
             <label>Culls weight (kg)<input name="newStopCullsWeight" type="number" min="0" step="0.01" [(ngModel)]="newStopCullsWeight" [disabled]="saving"></label>
-            @if (canViewDestinationRates) { <label>Culls rate (₹/kg)<input name="newStopCullsRate" type="number" min="0" step="0.01" [(ngModel)]="newStopCullsRate" [disabled]="saving"></label> }
             <label>Feed qty ({{ trip['feedUnit'] }})<input name="newStopFeedQty" type="number" min="0" step="0.01" [(ngModel)]="newStopFeedQty" [disabled]="saving"></label>
             <label>Feed weight (kg)<input name="newStopFeedWeight" type="number" min="0" step="0.01" [(ngModel)]="newStopFeedWeight" [disabled]="saving"></label>
-            @if (canViewDestinationRates) { <label>Feed rate (₹/kg)<input name="newStopFeedRate" type="number" min="0" step="0.01" [(ngModel)]="newStopFeedRate" [disabled]="saving"></label> }
           </div>
           @if (canViewDestinationRates) { <p class="calculation">Planned stop total: {{ newStopPlannedTotal() | currency:'INR':'symbol':'1.2-2' }}</p> }
           <button class="button button-primary save-button" type="button" (click)="saveNewStop()" [disabled]="saving">{{ saving ? 'Saving…' : 'Save stop' }}</button>
@@ -91,9 +87,8 @@
           <p class="readonly">Proposed: {{ currentDestination?.['orderedBroiler'] }} broiler · {{ currentDestination?.['orderedBroilerWeight'] }} kg; {{ currentDestination?.['orderedCulls'] }} culls · {{ currentDestination?.['orderedCullsWeight'] }} kg; {{ currentDestination?.['orderedFeed'] }} {{ trip['feedUnit'] }} feed · {{ currentDestination?.['orderedFeedWeight'] }} kg.@if (canViewDestinationRates) { Proposed sales: {{ currentDestination?.['deliveryTotal'] | currency:'INR':'symbol':'1.2-2' }}. } Previously delivered: {{ delivered(activeOrderId,'broiler') }} broiler · {{ delivered(activeOrderId,'culls') }} culls · {{ delivered(activeOrderId,'feed') }} {{ trip['feedUnit'] }} feed · {{ deliveredWeight(activeOrderId,'broiler') + deliveredWeight(activeOrderId,'culls') + deliveredWeight(activeOrderId,'feed') }} kg@if (canViewDestinationRates) {  · {{ deliveryRevenue(activeOrderId) | currency:'INR':'symbol':'1.2-2' }} actual sales }.</p>
           <div class="form-grid delivery-entry-grid">
             @for (line of deliveryLines; track line.orderTypeId) {
-              <label>{{ line.name }} delivered<input [name]="'delivery-qty-' + line.orderTypeId" type="number" min="0" step="1" inputmode="numeric" [(ngModel)]="line.quantity" (ngModelChange)="syncCullsLineWeight(line)"></label>
-              <label>{{ line.name }} weight (kg)<input [name]="'delivery-weight-' + line.orderTypeId" type="number" min="0" step="0.01" inputmode="decimal" [(ngModel)]="line.weight" [disabled]="isCullsOrderType(line.name)"></label>
-              @if (canEditActualRates) { <label>{{ line.name }} rate<input [name]="'delivery-rate-' + line.orderTypeId" type="number" min="0" step="0.01" inputmode="decimal" [(ngModel)]="line.rate"></label> }
+              <label>{{ line.name }} delivered<input [name]="'delivery-qty-' + line.orderTypeId" type="number" min="0" step="1" inputmode="numeric" [(ngModel)]="line.quantity" (ngModelChange)="syncLineWeight(line)"></label>
+              <label>{{ line.name }} weight (kg)<input [name]="'delivery-weight-' + line.orderTypeId" type="number" min="0" step="0.01" inputmode="decimal" [(ngModel)]="line.weight" [disabled]="usesQuantityAsWeight(line.name)"></label>
             }
             <label>Bill number<input name="deliveryBillNumber" maxlength="100" [(ngModel)]="deliveryBillNumber"></label>
             <label class="wide">{{ editingDeliveryId ? 'Actual delivery note' : 'Shortage note (required for an incomplete delivery)' }}<input name="reason" [(ngModel)]="reason"></label>
