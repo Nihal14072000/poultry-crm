@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, OnInit } from '@angular/core';
+import { Component, OnDestroy, OnInit } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { PartyDirectoryRecord, TripApiService } from '../../../common/services/trip-api.service';
@@ -16,12 +16,14 @@ type PartyType = 'buying' | 'selling';
   templateUrl: './party-directory.component.html',
   styleUrl: './party-directory.component.css'
 })
-export class PartyDirectoryComponent implements OnInit {
+export class PartyDirectoryComponent implements OnInit, OnDestroy {
   title = '';
   partyType: PartyType = 'buying';
   records: PartyDirectoryRecord[] = [];
   loading = true;
   errorMessage = '';
+  searchTerm = '';
+  private searchTimer?: ReturnType<typeof setTimeout>;
   page = 0;
   pageSize = 10;
   totalElements = 0;
@@ -46,6 +48,31 @@ export class PartyDirectoryComponent implements OnInit {
     this.title = this.route.snapshot.data['title'];
     this.partyType = this.route.snapshot.data['partyType'];
     void this.loadParties();
+  }
+
+  ngOnDestroy(): void {
+    if (this.searchTimer) {
+      clearTimeout(this.searchTimer);
+    }
+  }
+
+  onSearchChange(value: string): void {
+    this.searchTerm = value;
+    if (this.searchTimer) {
+      clearTimeout(this.searchTimer);
+    }
+    this.searchTimer = setTimeout(() => {
+      void this.loadParties(0);
+    }, 250);
+  }
+
+  clearSearch(): void {
+    if (!this.searchTerm) return;
+    this.searchTerm = '';
+    if (this.searchTimer) {
+      clearTimeout(this.searchTimer);
+    }
+    void this.loadParties(0);
   }
 
   get canCreate(): boolean {
@@ -191,7 +218,7 @@ export class PartyDirectoryComponent implements OnInit {
     this.loading = true;
     this.errorMessage = '';
     try {
-      const result = await this.tripApi.getPartiesPage(this.partyType, targetPage, this.pageSize);
+      const result = await this.tripApi.getPartiesPage(this.partyType, targetPage, this.pageSize, this.searchTerm);
       this.records = result.items;
       this.page = result.page;
       this.pageSize = result.size;

@@ -224,7 +224,7 @@ export class TripApiService {
     };
   }
 
-  async getPartiesPage(partyType: 'buying' | 'selling', page = 0, size = 10): Promise<{
+  async getPartiesPage(partyType: 'buying' | 'selling', page = 0, size = 10, search = ''): Promise<{
     items: PartyDirectoryRecord[];
     page: number;
     size: number;
@@ -232,13 +232,18 @@ export class TripApiService {
     totalPages: number;
   }> {
     const endpoint = partyType === 'buying' ? 'buying-parties' : 'selling-parties';
+    const trimmedSearch = search.trim();
+    const params: Record<string, string | number> = { page, size };
+    if (trimmedSearch) {
+      params['search'] = trimmedSearch;
+    }
     const paged = await firstValueFrom(this.http.get<{
       items: ApiParty[];
       page: number;
       size: number;
       totalElements: number;
       totalPages: number;
-    }>(`${this.baseUrl}/${endpoint}/paged`, { params: { page, size } }));
+    }>(`${this.baseUrl}/${endpoint}/paged`, { params }));
     return {
       items: (paged.items ?? []).map((party) => this.partyDirectoryRecord(party)),
       page: paged.page,
