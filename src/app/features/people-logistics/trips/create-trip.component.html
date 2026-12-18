@@ -170,7 +170,7 @@
                         </select>
                       </td>
                       <td><input [name]="'delivery-qty-' + stop.key + '-' + line.key" type="number" min="0" step="1" inputmode="numeric" [attr.aria-label]="'Vendor Destination ' + (index + 1) + ' row ' + (lineIndex + 1) + ' planned quantity'" [(ngModel)]="line.quantity" (ngModelChange)="syncDeliveryKinds(stop)"></td>
-                      <td>@if (!usesQuantityAsWeightOrderTypeId(line.orderTypeId)) { <input [name]="'delivery-weight-' + stop.key + '-' + line.key" type="number" min="0" step="0.01" inputmode="decimal" [attr.aria-label]="'Vendor Destination ' + (index + 1) + ' row ' + (lineIndex + 1) + ' planned weight in kilograms'" [(ngModel)]="line.weight" (ngModelChange)="syncDeliveryKinds(stop)"></td>
+                      <td>@if (!usesQuantityAsWeightOrderTypeId(line.orderTypeId)) { <input [name]="'delivery-weight-' + stop.key + '-' + line.key" type="number" min="0" step="0.01" inputmode="decimal" [attr.aria-label]="'Vendor Destination ' + (index + 1) + ' row ' + (lineIndex + 1) + ' planned weight in kilograms'" [(ngModel)]="line.weight" (ngModelChange)="syncDeliveryKinds(stop)"> }</td>
                       <td>@if (stop.lines.length > 1) { <button class="remove-vendor" type="button" (click)="removeDeliveryLine(stop, line.key)">Remove</button> }</td>
                     </tr>
                   }
