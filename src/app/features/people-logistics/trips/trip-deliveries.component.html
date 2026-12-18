@@ -36,7 +36,7 @@
           @if (plannedSupplier(form.vendorId); as planned) {
             <div class="table-wrap"><table><thead><tr><th>ORDER TYPE</th><th>{{ canViewPickupFinancials ? 'PROPOSED QTY / WEIGHT / RATE / COST' : 'PROPOSED QTY / WEIGHT' }}</th><th>{{ canViewPickupFinancials ? 'ACTUAL QTY / WEIGHT / COST' : 'ACTUAL QTY / WEIGHT' }}</th></tr></thead><tbody>
               @for (line of form.lines; track line.orderTypeId) {
-                <tr><th scope="row">{{ line.name }}</th><td>{{ line.plannedQty }} · {{ line.plannedWeight }} kg@if (canViewPickupFinancials) {  · {{ line.plannedRate | currency:'INR':'symbol':'1.2-2' }}/kg · {{ line.plannedTotal | currency:'INR':'symbol':'1.2-2' }} }</td><td>{{ supplierLineActualSummary(form, line) }}</td></tr>
+                <tr><th scope="row">{{ line.name }}</th><td>{{ line.plannedQty }}@if (!usesQuantityAsWeight(line.name)) { · {{ line.plannedWeight }} kg }@if (canViewPickupFinancials) {  · {{ line.plannedRate | currency:'INR':'symbol':'1.2-2' }}/kg · {{ line.plannedTotal | currency:'INR':'symbol':'1.2-2' }} }</td><td>{{ supplierLineActualSummary(form, line) }}</td></tr>
               }
             </tbody>@if (canViewPickupFinancials) { <tfoot><tr class="table-total-row"><th scope="row">TOTAL</th><td><strong>Total quotation · {{ planned.total | currency:'INR':'symbol':'1.2-2' }}</strong></td><td><strong>Total pickup · {{ number(supplierReceipt(form.vendorId)?.['total']) | currency:'INR':'symbol':'1.2-2' }}</strong></td></tr></tfoot> }</table></div>
           }
@@ -44,7 +44,7 @@
             <div class="pickup-entry-grid">
               @for (line of form.lines; track line.orderTypeId) {
                 <label>Actual {{ line.name }} qty (optional)<input type="number" min="0" step="1" [name]="'pickup-qty-' + form.vendorId + '-' + line.orderTypeId" [(ngModel)]="line.quantity" (ngModelChange)="syncLineWeight(line)" [disabled]="saving"></label>
-                <label>Actual {{ line.name }} kg (optional)<input type="number" min="0" step="0.01" [name]="'pickup-weight-' + form.vendorId + '-' + line.orderTypeId" [(ngModel)]="line.weight" [disabled]="saving || usesQuantityAsWeight(line.name)"></label>
+                @if (!usesQuantityAsWeight(line.name)) { <label>Actual {{ line.name }} kg (optional)<input type="number" min="0" step="0.01" [name]="'pickup-weight-' + form.vendorId + '-' + line.orderTypeId" [(ngModel)]="line.weight" [disabled]="saving"></label> }
               }
               <label class="wide">Variance note (optional)<input [name]="'pickup-reason-' + form.vendorId" [(ngModel)]="form.reason" placeholder="Optional note about the actual receipt" [disabled]="saving"></label>
               <button class="button button-primary" type="button" (click)="saveSupplierReceipt(form)" [disabled]="saving">{{ saving ? 'Saving…' : supplierReceipt(form.vendorId) ? 'Update actual receipt' : 'Save actual receipt' }}</button>
@@ -71,9 +71,9 @@
             <label>Broiler qty<input name="newStopBroilerQty" type="number" min="0" step="1" [(ngModel)]="newStopBroilerQty" [disabled]="saving"></label>
             <label>Broiler weight (kg)<input name="newStopBroilerWeight" type="number" min="0" step="0.01" [(ngModel)]="newStopBroilerWeight" [disabled]="saving"></label>
             <label>Culls qty<input name="newStopCullsQty" type="number" min="0" step="1" [(ngModel)]="newStopCullsQty" [disabled]="saving"></label>
-            <label>Culls weight (kg)<input name="newStopCullsWeight" type="number" min="0" step="0.01" [(ngModel)]="newStopCullsWeight" [disabled]="saving"></label>
+            
             <label>Feed qty ({{ trip['feedUnit'] }})<input name="newStopFeedQty" type="number" min="0" step="0.01" [(ngModel)]="newStopFeedQty" [disabled]="saving"></label>
-            <label>Feed weight (kg)<input name="newStopFeedWeight" type="number" min="0" step="0.01" [(ngModel)]="newStopFeedWeight" [disabled]="saving"></label>
+            
           </div>
           @if (canViewDestinationRates) { <p class="calculation">Planned stop total: {{ newStopPlannedTotal() | currency:'INR':'symbol':'1.2-2' }}</p> }
           <button class="button button-primary save-button" type="button" (click)="saveNewStop()" [disabled]="saving">{{ saving ? 'Saving…' : 'Save stop' }}</button>
@@ -84,11 +84,11 @@
           <div class="section-heading">
             <div><span class="step">{{ editingDeliveryId ? 'EDIT ACTUAL DELIVERY' : 'DELIVERY ENTRY' }}</span><h2>{{ currentDestination?.['vendorName'] }}</h2></div>
           </div>
-          <p class="readonly">Proposed: {{ currentDestination?.['orderedBroiler'] }} broiler · {{ currentDestination?.['orderedBroilerWeight'] }} kg; {{ currentDestination?.['orderedCulls'] }} culls · {{ currentDestination?.['orderedCullsWeight'] }} kg; {{ currentDestination?.['orderedFeed'] }} {{ trip['feedUnit'] }} feed · {{ currentDestination?.['orderedFeedWeight'] }} kg.@if (canViewDestinationRates) { Proposed sales: {{ currentDestination?.['deliveryTotal'] | currency:'INR':'symbol':'1.2-2' }}. } Previously delivered: {{ delivered(activeOrderId,'broiler') }} broiler · {{ delivered(activeOrderId,'culls') }} culls · {{ delivered(activeOrderId,'feed') }} {{ trip['feedUnit'] }} feed · {{ deliveredWeight(activeOrderId,'broiler') + deliveredWeight(activeOrderId,'culls') + deliveredWeight(activeOrderId,'feed') }} kg@if (canViewDestinationRates) {  · {{ deliveryRevenue(activeOrderId) | currency:'INR':'symbol':'1.2-2' }} actual sales }.</p>
+          <p class="readonly">Proposed: {{ currentDestination?.['orderedBroiler'] }} broiler · {{ currentDestination?.['orderedBroilerWeight'] }} kg; {{ currentDestination?.['orderedCulls'] }} culls; {{ currentDestination?.['orderedFeed'] }} {{ trip['feedUnit'] }} feed.@if (canViewDestinationRates) { Proposed sales: {{ currentDestination?.['deliveryTotal'] | currency:'INR':'symbol':'1.2-2' }}. } Previously delivered: {{ delivered(activeOrderId,'broiler') }} broiler · {{ delivered(activeOrderId,'culls') }} culls · {{ delivered(activeOrderId,'feed') }} {{ trip['feedUnit'] }} feed · {{ deliveredWeight(activeOrderId,'broiler') + deliveredWeight(activeOrderId,'culls') + deliveredWeight(activeOrderId,'feed') }} kg@if (canViewDestinationRates) {  · {{ deliveryRevenue(activeOrderId) | currency:'INR':'symbol':'1.2-2' }} actual sales }.</p>
           <div class="form-grid delivery-entry-grid">
             @for (line of deliveryLines; track line.orderTypeId) {
               <label>{{ line.name }} delivered<input [name]="'delivery-qty-' + line.orderTypeId" type="number" min="0" step="1" inputmode="numeric" [(ngModel)]="line.quantity" (ngModelChange)="syncLineWeight(line)"></label>
-              <label>{{ line.name }} weight (kg)<input [name]="'delivery-weight-' + line.orderTypeId" type="number" min="0" step="0.01" inputmode="decimal" [(ngModel)]="line.weight" [disabled]="usesQuantityAsWeight(line.name)"></label>
+              @if (!usesQuantityAsWeight(line.name)) { <label>{{ line.name }} weight (kg)<input [name]="'delivery-weight-' + line.orderTypeId" type="number" min="0" step="0.01" inputmode="decimal" [(ngModel)]="line.weight"></label> }
             }
             <label>Bill number<input name="deliveryBillNumber" maxlength="100" [(ngModel)]="deliveryBillNumber"></label>
             <label class="wide">{{ editingDeliveryId ? 'Actual delivery note' : 'Shortage note (required for an incomplete delivery)' }}<input name="reason" [(ngModel)]="reason"></label>
@@ -139,7 +139,7 @@
                               <div class="destination-line-grid" [class.has-rates]="canViewDestinationRates">
                                 <span class="destination-line-header">ORDER TYPE</span><span class="destination-line-header">QTY</span><span class="destination-line-header">WT (KG)</span>@if (canViewDestinationRates) { <span class="destination-line-header">RATE (₹/KG)</span> }
                                 @for (line of destinationPlannedLines(destination); track line.orderTypeId) {
-                                  <span>{{ line.name }}</span><span>{{ line.quantity }}</span><span>{{ line.weight }} kg</span>@if (canViewDestinationRates) { <span>{{ line.rate | currency:'INR':'symbol':'1.2-2' }}/kg</span> }
+                                  <span>{{ line.name }}</span><span>{{ line.quantity }}</span><span>@if (!usesQuantityAsWeight(line.name)) { {{ line.weight }} kg }</span>@if (canViewDestinationRates) { <span>{{ line.rate | currency:'INR':'symbol':'1.2-2' }}/kg</span> }
                                 }
                                 @if (canViewDestinationRates) { <strong class="destination-line-total">Proposed sales</strong><strong>{{ destination['deliveryTotal'] | currency:'INR':'symbol':'1.2-2' }}</strong> }
                               </div>
@@ -149,7 +149,7 @@
                               <div class="destination-line-grid" [class.has-rates]="canViewDestinationRates">
                                 <span class="destination-line-header">ORDER TYPE</span><span class="destination-line-header">QTY</span><span class="destination-line-header">WT (KG)</span>@if (canViewDestinationRates) { <span class="destination-line-header">RATE (₹/KG)</span> }
                                 @for (line of destinationActualLines(destination); track line.orderTypeId) {
-                                  <span>{{ line.name }}</span><span>{{ line.quantity }}</span><span>{{ line.weight }} kg</span>@if (canViewDestinationRates) { <span>{{ line.rate | currency:'INR':'symbol':'1.2-2' }}/kg</span> }
+                                  <span>{{ line.name }}</span><span>{{ line.quantity }}</span><span>@if (!usesQuantityAsWeight(line.name)) { {{ line.weight }} kg }</span>@if (canViewDestinationRates) { <span>{{ line.rate | currency:'INR':'symbol':'1.2-2' }}/kg</span> }
                                 }
                                 @if (canViewActualSales) { <strong class="destination-line-total">Actual sales</strong><strong>{{ deliveryRevenue(id(destination)) | currency:'INR':'symbol':'1.2-2' }}</strong> }
                               </div>
@@ -182,7 +182,7 @@
                           <div class="destination-line-grid" [class.has-total-sales]="canViewActualSales">
                             <span class="destination-line-header">ORDER TYPE</span><span class="destination-line-header">QTY</span><span class="destination-line-header">DELIVERY (KG)</span>@if (canViewActualSales) { <span class="destination-line-header">SALE (₹)</span> }
                             @for (line of totalDestinationActualLines(); track line.orderTypeId) {
-                              <span>{{ line.name }}</span><span>{{ line.quantity }}</span><span>{{ line.weight | number:'1.2-2' }} kg</span>@if (canViewActualSales) { <span>{{ line.total | currency:'INR':'symbol':'1.2-2' }}</span> }
+                              <span>{{ line.name }}</span><span>{{ line.quantity }}</span><span>@if (!usesQuantityAsWeight(line.name)) { {{ line.weight | number:'1.2-2' }} kg }</span>@if (canViewActualSales) { <span>{{ line.total | currency:'INR':'symbol':'1.2-2' }}</span> }
                             }
                             <strong class="destination-line-total">TOTAL</strong><strong>{{ totalDelivered() }}</strong><strong>{{ totalActualVendorDeliveryWeight() | number:'1.2-2' }} kg</strong>@if (canViewActualSales) { <strong>{{ actualSalesTotal() | currency:'INR':'symbol':'1.2-2' }}</strong> }
                           </div>

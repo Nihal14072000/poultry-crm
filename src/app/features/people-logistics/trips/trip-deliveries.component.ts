@@ -374,8 +374,8 @@ export class TripDeliveriesComponent implements OnInit {
   }
   newStopPlannedTotal(): number {
     return this.number(this.newStopBroilerWeight) * this.number(this.newStopBroilerRate)
-      + this.number(this.newStopCullsWeight) * this.number(this.newStopCullsRate)
-      + this.number(this.newStopFeedWeight) * this.number(this.newStopFeedRate);
+      + this.number(this.newStopCullsQty) * this.number(this.newStopCullsRate)
+      + this.number(this.newStopFeedQty) * this.number(this.newStopFeedRate);
   }
   async saveNewStop(): Promise<void> {
     if (!this.trip || !this.canAddVendorStop) return;
@@ -389,10 +389,10 @@ export class TripDeliveriesComponent implements OnInit {
         broilerWeight: this.number(this.newStopBroilerWeight),
         broilerRate: this.number(this.newStopBroilerRate),
         cullsQuantity: this.number(this.newStopCullsQty),
-        cullsWeight: this.number(this.newStopCullsWeight),
+        cullsWeight: this.number(this.newStopCullsQty),
         cullsRate: this.number(this.newStopCullsRate),
         feedQuantity: this.number(this.newStopFeedQty),
-        feedWeight: this.number(this.newStopFeedWeight),
+        feedWeight: this.number(this.newStopFeedQty),
         feedRate: this.number(this.newStopFeedRate)
       });
       if (deliveryId && !this.pendingVendorDeliveryIds.includes(deliveryId)) {
@@ -971,7 +971,7 @@ export class TripDeliveriesComponent implements OnInit {
     const qty = actualLine ? actualLine.quantity : 0;
     const wt = actualLine ? actualLine.weight : 0;
     const total = actualLine ? actualLine.total : 0;
-    const base = `${qty} · ${wt} kg`;
+    const base = this.usesQuantityAsWeight(line.name) ? `${qty}` : `${qty} · ${wt} kg`;
     return this.canViewPickupFinancials ? `${base} · ₹${total.toFixed(2)}` : base;
   }
 
