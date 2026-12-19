@@ -141,3 +141,6 @@ td small { color:#879289; margin-top:3px; }
 
 .destination-line-grid.has-total-sales { grid-template-columns:minmax(90px,1.2fr) repeat(3,minmax(78px,1fr)); min-width:360px; }
 .destination-line-grid.has-total-sales .destination-line-total { grid-column:auto; }
+
+.broiler-average-rates { align-items:center; color:#1d4ed8; display:flex; flex-wrap:wrap; font-size:12px; font-weight:700; gap:18px; justify-content:flex-start; margin:0 0 16px; padding:4px 2px; }
+.broiler-average-rates strong { color:#1d4ed8; }
