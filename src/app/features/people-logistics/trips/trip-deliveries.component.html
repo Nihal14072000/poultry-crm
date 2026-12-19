@@ -467,6 +467,12 @@
           <p class="feedback error">Record an actual delivery for every Vendor Destination before completing the trip.</p>
         }
       </div>
+      @if (auth.currentUser?.role === 'Organization Admin') {
+        <div class="broiler-average-rates">
+          <strong>Average Pick Rate: {{ averageBroilerPickupRate() | currency:'INR':'symbol':'1.2-2' }}/kg</strong>
+          <strong>Average Sell Rate: {{ averageBroilerSellRate() | currency:'INR':'symbol':'1.2-2' }}/kg</strong>
+        </div>
+      }
       @if (canModifyDeliveries) {
         @if (hasReconciliationMismatch || hasWeightReconciliationMismatch || hasPlannedDeliveryExcess || trip['status'] === 'Pending reconciliation') {
           <button class="button button-primary" (click)="complete()" [disabled]="saving || !allSupplierReceiptsSaved() || hasMissingDestinationDeliveries || trip['status'] === 'Completed' || (trip['status'] === 'Pending reconciliation' && auth.currentUser?.role !== 'Organization Admin')">{{ trip['status'] === 'Completed' ? 'Trip completed' : (trip['status'] === 'Pending reconciliation' ? (auth.currentUser?.role === 'Organization Admin' ? 'Approve & complete trip' : 'Awaiting admin approval') : (auth.currentUser?.role === 'Organization Admin' ? 'Approve & complete trip' : 'Submit for reconciliation')) }}</button>
@@ -475,11 +481,5 @@
         }
       }
     </section>
-    @if (trip && canViewActualSales) {
-      <div class="broiler-average-rates">
-        <strong>Average Broiler Pickup Rate: {{ averageBroilerPickupRate() | currency:'INR':'symbol':'1.2-2' }}/kg</strong>
-        <strong>Average Broiler Sell Rate: {{ averageBroilerSellRate() | currency:'INR':'symbol':'1.2-2' }}/kg</strong>
-      </div>
-    }
   }
 </main>
