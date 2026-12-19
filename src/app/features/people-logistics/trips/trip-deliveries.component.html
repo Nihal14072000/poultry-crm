@@ -475,5 +475,11 @@
         }
       }
     </section>
+    @if (trip && canViewActualSales) {
+      <div class="broiler-average-rates">
+        <strong>Average Broiler Pickup Rate: {{ averageBroilerPickupRate() | currency:'INR':'symbol':'1.2-2' }}/kg</strong>
+        <strong>Average Broiler Sell Rate: {{ averageBroilerSellRate() | currency:'INR':'symbol':'1.2-2' }}/kg</strong>
+      </div>
+    }
   }
 </main>

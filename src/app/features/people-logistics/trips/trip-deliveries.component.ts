@@ -1071,6 +1071,47 @@ export class TripDeliveriesComponent implements OnInit {
     this.activePickupVendorId = this.activePickupVendorId === form.vendorId ? '' : form.vendorId;
   }
   plannedSalesTotal(): number { return this.destinations.reduce((sum, destination) => sum + this.number(destination['deliveryTotal']), 0); }
+
+  averageBroilerPickupRate(): number {
+    let totalCost = 0;
+    let totalWeight = 0;
+    for (const receipt of this.supplierReceipts) {
+      const lines = this.parseOrderLines(receipt['orderLines']);
+      if (lines.length) {
+        for (const line of lines) {
+          if (this.orderTypeName(line.orderTypeId).trim().toLowerCase() !== 'broiler') continue;
+          totalCost += line.total;
+          totalWeight += line.weight;
+        }
+      } else {
+        const weight = this.number(receipt['broilerWeight']);
+        totalWeight += weight;
+        totalCost += weight * this.number(receipt['broilerRate']);
+      }
+    }
+    return totalWeight > 0 ? totalCost / totalWeight : 0;
+  }
+
+  averageBroilerSellRate(): number {
+    let totalSales = 0;
+    let totalWeight = 0;
+    for (const delivery of this.deliveries) {
+      const lines = this.parseOrderLines(delivery['orderLines']);
+      if (lines.length) {
+        for (const line of lines) {
+          if (this.orderTypeName(line.orderTypeId).trim().toLowerCase() !== 'broiler') continue;
+          totalSales += line.total;
+          totalWeight += line.weight;
+        }
+      } else {
+        const weight = this.number(delivery['broilerWeight']);
+        totalWeight += weight;
+        totalSales += this.number(delivery['broilerTotal']) || weight * this.number(delivery['broilerRate']);
+      }
+    }
+    return totalWeight > 0 ? totalSales / totalWeight : 0;
+  }
+
   actualSalesTotal(): number { return this.deliveries.reduce((sum, entry) => sum + this.number(entry['deliveryTotal']), 0); }
   proposedSupplierCost(): number { return this.number(this.trip?.['grandTotal']); }
   actualSupplierCost(): number { return this.supplierReceipts.reduce((sum, receipt) => sum + this.number(receipt['total']), 0); }
