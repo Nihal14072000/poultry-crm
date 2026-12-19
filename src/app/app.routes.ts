@@ -117,6 +117,24 @@ export const routes: Routes = [
   { path: 'roles', canActivate: [requireSessionGuard, requirePermissionGuard], data: { resource: 'users-roles' }, loadComponent: () => import('./features/roles/roles.component').then((module) => module.RolesComponent) },
   { path: 'access-denied', canActivate: [requireSessionGuard, redirectToAccessibleRouteGuard], loadComponent: () => import('./features/identity/access-denied/access-denied.component').then((module) => module.AccessDeniedComponent) },
   { path: '', pathMatch: 'full', loadComponent: () => import('./features/public-info/info-page.component').then((module) => module.InfoPageComponent) },
+  {
+    path: 'layer',
+    canActivate: [requireSessionGuard],
+    children: [
+      { path: '', pathMatch: 'full', redirectTo: 'dashboard' },
+      { path: 'dashboard', canActivate: [requirePermissionGuard], data: { resource: 'layer-erp', featureFlag: 'layer_farm_erp_enabled' }, loadComponent: () => import('./features/layer-farm/layer-dashboard.component').then((m) => m.LayerDashboardComponent) },
+      { path: 'daily-operations', canActivate: [requirePermissionGuard], data: { resource: 'layer-erp', featureFlag: 'layer_farm_erp_enabled' }, loadComponent: () => import('./features/layer-farm/layer-daily-ops.component').then((m) => m.LayerDailyOpsComponent) },
+      { path: 'birds', canActivate: [requirePermissionGuard], data: { resource: 'layer-erp', featureFlag: 'layer_farm_erp_enabled' }, loadComponent: () => import('./features/layer-farm/layer-birds.component').then((m) => m.LayerBirdsComponent) },
+      { path: 'egg-grading', canActivate: [requirePermissionGuard], data: { resource: 'layer-erp', featureFlag: 'layer_farm_erp_enabled' }, loadComponent: () => import('./features/layer-farm/layer-egg-grading.component').then((m) => m.LayerEggGradingComponent) },
+      { path: 'inventory', canActivate: [requirePermissionGuard], data: { resource: 'layer-erp', featureFlag: 'layer_farm_erp_enabled' }, loadComponent: () => import('./features/layer-farm/layer-inventory.component').then((m) => m.LayerInventoryComponent) },
+      { path: 'purchases', canActivate: [requirePermissionGuard], data: { resource: 'layer-erp', featureFlag: 'layer_farm_erp_enabled' }, loadComponent: () => import('./features/layer-farm/layer-purchases.component').then((m) => m.LayerPurchasesComponent) },
+      { path: 'sales', canActivate: [requirePermissionGuard], data: { resource: 'layer-erp', featureFlag: 'layer_farm_erp_enabled' }, loadComponent: () => import('./features/layer-farm/layer-sales.component').then((m) => m.LayerSalesComponent) },
+      { path: 'expenses', canActivate: [requirePermissionGuard], data: { resource: 'layer-erp', featureFlag: 'layer_farm_erp_enabled' }, loadComponent: () => import('./features/layer-farm/layer-expenses.component').then((m) => m.LayerExpensesComponent) },
+      { path: 'accounting', canActivate: [requirePermissionGuard], data: { resource: 'layer-erp', featureFlag: 'layer_farm_erp_enabled' }, loadComponent: () => import('./features/layer-farm/layer-accounting.component').then((m) => m.LayerAccountingComponent) },
+      { path: 'reports', canActivate: [requirePermissionGuard], data: { resource: 'layer-erp', featureFlag: 'layer_farm_erp_enabled' }, loadComponent: () => import('./features/layer-farm/layer-reports.component').then((m) => m.LayerReportsComponent) },
+      { path: 'masters', canActivate: [requirePermissionGuard], data: { resource: 'layer-erp', featureFlag: 'layer_farm_erp_enabled' }, loadComponent: () => import('./features/layer-farm/layer-masters.component').then((m) => m.LayerMastersComponent) }
+    ]
+  },
   sectionRoute('farm-operations', farmOperations, [
     { path: '', pathMatch: 'full', redirectTo: 'farms' },
     { path: 'farms/:farmCode', canActivate: [requirePermissionGuard], data: { resource: 'farms' }, loadComponent: () => import('./features/farm-operations/farm-detail/farm-detail.component').then((module) => module.FarmDetailComponent) },
@@ -127,7 +145,7 @@ export const routes: Routes = [
   sectionRoute('customer-relations', crmPages, [{ path: '', pathMatch: 'full', redirectTo: 'leads' }]),
   sectionRoute('people-logistics', peoplePages, [
     { path: '', pathMatch: 'full', redirectTo: 'overview' },
-    { path: 'overview', canActivate: [requirePermissionGuard], data: { resource: 'dashboard' }, loadComponent: () => import('./features/workspace/people-logistics-overview/people-logistics-overview.component').then((module) => module.PeopleLogisticsOverviewComponent) },
+    { path: 'overview', canActivate: [requirePermissionGuard], data: { resource: 'dashboard', featureFlag: 'logistics_trips_enabled' }, loadComponent: () => import('./features/workspace/people-logistics-overview/people-logistics-overview.component').then((module) => module.PeopleLogisticsOverviewComponent) },
     { path: 'fleet', redirectTo: 'vehicles', pathMatch: 'full' },
     { path: 'buying-parties', canActivate: [requirePermissionGuard], data: { resource: 'suppliers', title: 'Sundry Creditors', partyType: 'buying' }, loadComponent: () => import('./features/people-logistics/parties/party-directory.component').then((module) => module.PartyDirectoryComponent) },
     { path: 'buying-parties/:partyId', canActivate: [requirePermissionGuard], data: { resource: 'suppliers', partyType: 'buying' }, loadComponent: () => import('./features/people-logistics/parties/party-details.component').then((module) => module.PartyDetailsComponent) },
@@ -135,19 +153,19 @@ export const routes: Routes = [
     { path: 'selling-parties/:partyId', canActivate: [requirePermissionGuard], data: { resource: 'vendor-destinations', partyType: 'selling' }, loadComponent: () => import('./features/people-logistics/parties/party-details.component').then((module) => module.PartyDetailsComponent) },
     { path: 'order-types', canActivate: [requirePermissionGuard], data: { resource: 'order-types' }, loadComponent: () => import('./features/people-logistics/order-types/order-types.component').then((module) => module.OrderTypesComponent) },
     { path: 'vendors/onboard', canActivate: [requirePermissionGuard], data: { resource: 'suppliers' }, loadComponent: () => import('./features/people-logistics/vendor-onboarding/vendor-onboarding.component').then((module) => module.VendorOnboardingComponent) },
-    { path: 'deliveries', canActivate: [requirePermissionGuard], data: { resource: 'deliveries' }, loadComponent: () => import('./features/people-logistics/trips/trip-deliveries.component').then((module) => module.TripDeliveriesComponent) },
-    { path: 'trips/new', canActivate: [requirePermissionGuard], data: { resource: 'trips' }, loadComponent: () => import('./features/people-logistics/trips/create-trip.component').then((module) => module.CreateTripComponent) },
-    { path: 'trips/deliveries/:tripId', canActivate: [requirePermissionGuard], data: { resource: 'deliveries' }, loadComponent: () => import('./features/people-logistics/trips/trip-deliveries.component').then((module) => module.TripDeliveriesComponent) },
-    { path: 'trips/deliveries', canActivate: [requirePermissionGuard], data: { resource: 'deliveries' }, loadComponent: () => import('./features/people-logistics/trips/trip-deliveries.component').then((module) => module.TripDeliveriesComponent) },
-    { path: 'trips/:tripId/edit', canActivate: [requirePermissionGuard], data: { resource: 'trips' }, loadComponent: () => import('./features/people-logistics/trips/create-trip.component').then((module) => module.CreateTripComponent) },
-    { path: 'trips/:tripId', canActivate: [requirePermissionGuard], data: { resource: 'trips' }, loadComponent: () => import('./features/people-logistics/trips/trip-details.component').then((module) => module.TripDetailsComponent) },
-    { path: 'trips', canActivate: [requirePermissionGuard], data: { resource: 'trips' }, loadComponent: () => import('./features/people-logistics/trips/trips.component').then((module) => module.TripsComponent) }
+    { path: 'deliveries', canActivate: [requirePermissionGuard], data: { resource: 'deliveries', featureFlag: 'logistics_trips_enabled' }, loadComponent: () => import('./features/people-logistics/trips/trip-deliveries.component').then((module) => module.TripDeliveriesComponent) },
+    { path: 'trips/new', canActivate: [requirePermissionGuard], data: { resource: 'trips', featureFlag: 'logistics_trips_enabled' }, loadComponent: () => import('./features/people-logistics/trips/create-trip.component').then((module) => module.CreateTripComponent) },
+    { path: 'trips/deliveries/:tripId', canActivate: [requirePermissionGuard], data: { resource: 'deliveries', featureFlag: 'logistics_trips_enabled' }, loadComponent: () => import('./features/people-logistics/trips/trip-deliveries.component').then((module) => module.TripDeliveriesComponent) },
+    { path: 'trips/deliveries', canActivate: [requirePermissionGuard], data: { resource: 'deliveries', featureFlag: 'logistics_trips_enabled' }, loadComponent: () => import('./features/people-logistics/trips/trip-deliveries.component').then((module) => module.TripDeliveriesComponent) },
+    { path: 'trips/:tripId/edit', canActivate: [requirePermissionGuard], data: { resource: 'trips', featureFlag: 'logistics_trips_enabled' }, loadComponent: () => import('./features/people-logistics/trips/create-trip.component').then((module) => module.CreateTripComponent) },
+    { path: 'trips/:tripId', canActivate: [requirePermissionGuard], data: { resource: 'trips', featureFlag: 'logistics_trips_enabled' }, loadComponent: () => import('./features/people-logistics/trips/trip-details.component').then((module) => module.TripDetailsComponent) },
+    { path: 'trips', canActivate: [requirePermissionGuard], data: { resource: 'trips', featureFlag: 'logistics_trips_enabled' }, loadComponent: () => import('./features/people-logistics/trips/trips.component').then((module) => module.TripsComponent) }
   ]),
   sectionRoute('finance', financePages, [
     { path: '', pathMatch: 'full', redirectTo: 'payments' },
     { path: 'record', canActivate: [requirePermissionGuard], data: { resource: 'payments' }, loadComponent: () => import('./features/finance/payment-center/payment-center.component').then((module) => module.PaymentCenterComponent) },
     { path: 'allocate', canActivate: [requirePermissionGuard], data: { resource: 'payments' }, loadComponent: () => import('./features/finance/payment-center/payment-center.component').then((module) => module.PaymentCenterComponent) },
-    { path: 'trip-summary', canActivate: [requirePermissionGuard], data: { resource: 'finance' }, loadComponent: () => import('./features/finance/payment-center/payment-center.component').then((module) => module.PaymentCenterComponent) }
+    { path: 'trip-summary', canActivate: [requirePermissionGuard], data: { resource: 'finance', featureFlag: 'logistics_trips_enabled' }, loadComponent: () => import('./features/finance/payment-center/payment-center.component').then((module) => module.PaymentCenterComponent) }
   ]),
   sectionRoute('insights-admin', insightPages, [{ path: '', pathMatch: 'full', redirectTo: 'reports' }]),
   { path: 'farms', redirectTo: 'farm-operations/farms', pathMatch: 'full' },

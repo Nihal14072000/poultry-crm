@@ -1,0 +1,308 @@
+<section class="layer-page">
+  <div class="page-heading">
+    <div>
+      <div class="eyebrow">Layer Farm ERP <span>/</span> Daily Operations</div>
+      <h1>Daily Farm Operations</h1>
+      <p>Record shed-wise egg production, feed consumption, medicine usage, and daily bird mortality.</p>
+    </div>
+    <div class="heading-actions">
+      <label class="date-filter">Date <input type="date" [(ngModel)]="selectedDate" (change)="onDateChange()"></label>
+      <button class="button button-secondary" type="button" (click)="loadAll()" [disabled]="loading">↻ Refresh</button>
+    </div>
+  </div>
+
+  @if (summary; as s) {
+    <div class="kpi-grid">
+      <div class="kpi-card"><span>Total Live Birds</span><strong>{{ s.totalLiveBirds | number }}</strong><small>Mortality on date: {{ s.mortalityOnDate | number }}</small></div>
+      <div class="kpi-card"><span>Eggs Produced</span><strong>{{ s.eggsProducedOnDate | number }}</strong><small>On {{ s.date }}</small></div>
+      <div class="kpi-card"><span>Total Eggs in Stock</span><strong>{{ s.totalEggsInStock | number }}</strong><small>Across godowns</small></div>
+      <div class="kpi-card"><span>Feed Consumed</span><strong>{{ s.feedConsumedOnDate | number:'1.0-2' }}</strong><small>On {{ s.date }}</small></div>
+      <div class="kpi-card"><span>Medicine Used</span><strong>{{ s.medicineConsumedOnDate | number:'1.0-2' }}</strong><small>On {{ s.date }}</small></div>
+      <div class="kpi-card" [class.warn]="s.lowStockItemsCount > 0"><span>Low Stock Alerts</span><strong>{{ s.lowStockItemsCount }}</strong><small>Items below minimum</small></div>
+    </div>
+  }
+
+  <div class="tabs-bar" role="tablist">
+    <button class="tab-btn" [class.active]="tab === 'eggs'" type="button" (click)="tab = 'eggs'">Egg Production</button>
+    <button class="tab-btn" [class.active]="tab === 'feed'" type="button" (click)="tab = 'feed'">Feed Consumption</button>
+    <button class="tab-btn" [class.active]="tab === 'medicine'" type="button" (click)="tab = 'medicine'">Medicine Usage</button>
+    <button class="tab-btn" [class.active]="tab === 'mortality'" type="button" (click)="tab = 'mortality'">Mortality &amp; Bird Transfer</button>
+  </div>
+
+  @if (tab === 'eggs') {
+    <div class="panel">
+      <div class="panel-head"><h2>Record Daily Egg Production</h2></div>
+      <div class="panel-body">
+        <div class="form-grid">
+          <div class="field"><label>Date *</label><input type="date" [(ngModel)]="eggForm.productionDate"></div>
+          <div class="field">
+            <label>Shed *</label>
+            <select [(ngModel)]="eggForm.shedId">
+              @for (sh of sheds; track sh.id) { <option [ngValue]="sh.id">{{ sh.name }}</option> }
+            </select>
+          </div>
+          <div class="field">
+            <label>Batch (optional)</label>
+            <select [(ngModel)]="eggForm.batchId">
+              <option [ngValue]="null">— All / Unspecified —</option>
+              @for (b of batches; track b.id) { <option [ngValue]="b.id">{{ b.batchCode }}</option> }
+            </select>
+          </div>
+          <div class="field">
+            <label>Store to Godown *</label>
+            <select [(ngModel)]="eggForm.godownId">
+              @for (g of godowns; track g.id) { <option [ngValue]="g.id">{{ g.name }}</option> }
+            </select>
+          </div>
+          <div class="field"><label>Total Eggs Produced *</label><input type="number" min="1" [(ngModel)]="eggForm.totalEggs"></div>
+          <div class="field"><label>Notes</label><input [(ngModel)]="eggForm.notes" placeholder="Collection remarks"></div>
+        </div>
+        <div class="form-actions">
+          <button class="button button-primary" type="button" (click)="saveEggProduction()" [disabled]="saving || !sheds.length || !godowns.length">Save Production</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-head"><h2>Current Godown Egg Stock</h2></div>
+      @if (!eggStock.length) {
+        <div class="empty-state">No eggs in stock yet.</div>
+      } @else {
+        <div class="table-scroll">
+          <table class="data-table">
+            <thead><tr><th>Godown</th><th>Grade</th><th class="num">Available Eggs</th></tr></thead>
+            <tbody>
+              @for (es of eggStock; track es.id) {
+                <tr><td><strong>{{ es.godownName }}</strong></td><td>{{ es.eggGradeName }}</td><td class="num"><strong>{{ es.qty | number }}</strong></td></tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    </div>
+
+    <div class="panel">
+      <div class="panel-head"><h2>Egg Production History</h2></div>
+      @if (!eggProductions.length) {
+        <div class="empty-state">No egg production entries recorded yet.</div>
+      } @else {
+        <div class="table-scroll">
+          <table class="data-table">
+            <thead><tr><th>Date</th><th>Shed</th><th>Batch</th><th>Godown</th><th class="num">Total Eggs</th><th>Notes</th><th class="num">Actions</th></tr></thead>
+            <tbody>
+              @for (p of eggProductions; track p.id) {
+                <tr>
+                  <td>{{ p.productionDate }}</td>
+                  <td><strong>{{ p.shedName }}</strong></td>
+                  <td>{{ p.batchCode || '—' }}</td>
+                  <td>{{ p.godownName }}</td>
+                  <td class="num"><strong>{{ p.totalEggs | number }}</strong></td>
+                  <td>{{ p.notes || '—' }}</td>
+                  <td class="row-actions"><button class="link-btn danger" type="button" (click)="deleteEggProduction(p.id)">Reverse</button></td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    </div>
+  }
+
+  @if (tab === 'feed') {
+    <div class="panel">
+      <div class="panel-head"><h2>Record Daily Feed Consumption</h2></div>
+      <div class="panel-body">
+        <div class="form-grid">
+          <div class="field"><label>Date *</label><input type="date" [(ngModel)]="feedForm.logDate"></div>
+          <div class="field">
+            <label>Shed *</label>
+            <select [(ngModel)]="feedForm.shedId">
+              @for (sh of sheds; track sh.id) { <option [ngValue]="sh.id">{{ sh.name }}</option> }
+            </select>
+          </div>
+          <div class="field">
+            <label>Batch (optional)</label>
+            <select [(ngModel)]="feedForm.batchId">
+              <option [ngValue]="null">— Unspecified —</option>
+              @for (b of batches; track b.id) { <option [ngValue]="b.id">{{ b.batchCode }}</option> }
+            </select>
+          </div>
+          <div class="field">
+            <label>Feed Type *</label>
+            <select [(ngModel)]="feedForm.itemId">
+              @for (item of feedItems; track item.id) {
+                <option [ngValue]="item.id">{{ item.name }} ({{ item.currentStock | number:'1.0-2' }} {{ item.unit }} left)</option>
+              }
+            </select>
+          </div>
+          <div class="field"><label>Quantity Consumed *</label><input type="number" step="0.001" min="0.001" [(ngModel)]="feedForm.qty"></div>
+          <div class="field"><label>Notes</label><input [(ngModel)]="feedForm.notes" placeholder="Morning / evening feeding"></div>
+        </div>
+        <div class="form-actions">
+          <button class="button button-primary" type="button" (click)="saveFeedConsumption()" [disabled]="saving || !sheds.length || !feedItems.length">Save Feed Entry</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-head"><h2>Feed Consumption History</h2></div>
+      @if (!feedConsumptions.length) {
+        <div class="empty-state">No feed consumption logged yet.</div>
+      } @else {
+        <div class="table-scroll">
+          <table class="data-table">
+            <thead><tr><th>Date</th><th>Shed</th><th>Batch</th><th>Feed</th><th class="num">Qty</th><th>Notes</th><th class="num">Actions</th></tr></thead>
+            <tbody>
+              @for (c of feedConsumptions; track c.id) {
+                <tr>
+                  <td>{{ c.logDate }}</td>
+                  <td><strong>{{ c.shedName }}</strong></td>
+                  <td>{{ c.batchCode || '—' }}</td>
+                  <td>{{ c.itemName }}</td>
+                  <td class="num"><strong>{{ c.qty | number:'1.0-3' }} {{ c.unit }}</strong></td>
+                  <td>{{ c.notes || '—' }}</td>
+                  <td class="row-actions"><button class="link-btn danger" type="button" (click)="deleteFeedConsumption(c.id)">Reverse</button></td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    </div>
+  }
+
+  @if (tab === 'medicine') {
+    <div class="panel">
+      <div class="panel-head"><h2>Record Daily Medicine Usage</h2></div>
+      <div class="panel-body">
+        <div class="form-grid">
+          <div class="field"><label>Date *</label><input type="date" [(ngModel)]="medForm.logDate"></div>
+          <div class="field">
+            <label>Shed *</label>
+            <select [(ngModel)]="medForm.shedId">
+              @for (sh of sheds; track sh.id) { <option [ngValue]="sh.id">{{ sh.name }}</option> }
+            </select>
+          </div>
+          <div class="field">
+            <label>Batch (optional)</label>
+            <select [(ngModel)]="medForm.batchId">
+              <option [ngValue]="null">— Unspecified —</option>
+              @for (b of batches; track b.id) { <option [ngValue]="b.id">{{ b.batchCode }}</option> }
+            </select>
+          </div>
+          <div class="field">
+            <label>Medicine *</label>
+            <select [(ngModel)]="medForm.itemId">
+              @for (item of medicineItems; track item.id) {
+                <option [ngValue]="item.id">{{ item.name }} ({{ item.currentStock | number:'1.0-2' }} {{ item.unit }} left)</option>
+              }
+            </select>
+          </div>
+          <div class="field"><label>Quantity Used *</label><input type="number" step="0.001" min="0.001" [(ngModel)]="medForm.qty"></div>
+          <div class="field"><label>Notes</label><input [(ngModel)]="medForm.notes" placeholder="Dosage / reason"></div>
+        </div>
+        <div class="form-actions">
+          <button class="button button-primary" type="button" (click)="saveMedicineConsumption()" [disabled]="saving || !sheds.length || !medicineItems.length">Save Medicine Entry</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-head"><h2>Medicine Consumption History</h2></div>
+      @if (!medicineConsumptions.length) {
+        <div class="empty-state">No medicine consumption logged yet.</div>
+      } @else {
+        <div class="table-scroll">
+          <table class="data-table">
+            <thead><tr><th>Date</th><th>Shed</th><th>Batch</th><th>Medicine</th><th class="num">Qty</th><th>Notes</th><th class="num">Actions</th></tr></thead>
+            <tbody>
+              @for (c of medicineConsumptions; track c.id) {
+                <tr>
+                  <td>{{ c.logDate }}</td>
+                  <td><strong>{{ c.shedName }}</strong></td>
+                  <td>{{ c.batchCode || '—' }}</td>
+                  <td>{{ c.itemName }}</td>
+                  <td class="num"><strong>{{ c.qty | number:'1.0-3' }} {{ c.unit }}</strong></td>
+                  <td>{{ c.notes || '—' }}</td>
+                  <td class="row-actions"><button class="link-btn danger" type="button" (click)="deleteMedicineConsumption(c.id)">Reverse</button></td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    </div>
+  }
+
+  @if (tab === 'mortality') {
+    <div class="panel">
+      <div class="panel-head"><h2>Record Mortality, Inward or Shed Transfer</h2></div>
+      <div class="panel-body">
+        <div class="form-grid">
+          <div class="field">
+            <label>Activity *</label>
+            <select [(ngModel)]="birdForm.movementType">
+              <option value="MORTALITY">Daily Mortality</option>
+              <option value="TRANSFER">Transfer Between Sheds</option>
+              <option value="INWARD">Inward Birds</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>Batch *</label>
+            <select [(ngModel)]="birdForm.batchId">
+              @for (b of batches; track b.id) { <option [ngValue]="b.id">{{ b.batchCode }} ({{ b.currentQty | number }} live)</option> }
+            </select>
+          </div>
+          <div class="field"><label>Date *</label><input type="date" [(ngModel)]="birdForm.movementDate"></div>
+          @if (birdForm.movementType !== 'INWARD') {
+            <div class="field">
+              <label>{{ birdForm.movementType === 'TRANSFER' ? 'From Shed *' : 'Shed *' }}</label>
+              <select [(ngModel)]="birdForm.fromShedId">
+                @for (sh of sheds; track sh.id) { <option [ngValue]="sh.id">{{ sh.name }}</option> }
+              </select>
+            </div>
+          }
+          @if (birdForm.movementType !== 'MORTALITY') {
+            <div class="field">
+              <label>{{ birdForm.movementType === 'TRANSFER' ? 'To Shed *' : 'Target Shed *' }}</label>
+              <select [(ngModel)]="birdForm.toShedId">
+                @for (sh of sheds; track sh.id) { <option [ngValue]="sh.id">{{ sh.name }}</option> }
+              </select>
+            </div>
+          }
+          <div class="field"><label>Quantity *</label><input type="number" min="1" [(ngModel)]="birdForm.qty"></div>
+          <div class="field wide"><label>Notes / Cause</label><input [(ngModel)]="birdForm.notes" placeholder="Optional notes"></div>
+        </div>
+        <div class="form-actions">
+          <button class="button button-primary" type="button" (click)="saveBirdEntry()" [disabled]="saving || !batches.length || !sheds.length">Save Bird Entry</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-head"><h2>Recent Bird Movements</h2></div>
+      @if (!birdMovements.length) {
+        <div class="empty-state">No bird movements recorded yet.</div>
+      } @else {
+        <div class="table-scroll">
+          <table class="data-table">
+            <thead><tr><th>Date</th><th>Batch</th><th>Activity</th><th>From Shed</th><th>To Shed</th><th class="num">Qty</th><th>Notes</th></tr></thead>
+            <tbody>
+              @for (m of birdMovements; track m.id) {
+                <tr>
+                  <td>{{ m.movementDate }}</td>
+                  <td><strong>{{ m.batchCode }}</strong></td>
+                  <td><span class="badge" [class.green]="m.movementType === 'INWARD'" [class.red]="m.movementType === 'MORTALITY'" [class.blue]="m.movementType === 'TRANSFER'">{{ m.movementType }}</span></td>
+                  <td>{{ m.fromShedName || '—' }}</td>
+                  <td>{{ m.toShedName || '—' }}</td>
+                  <td class="num"><strong>{{ m.qty | number }}</strong></td>
+                  <td>{{ m.notes || '—' }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    </div>
+  }
+</section>

@@ -1,0 +1,139 @@
+<section class="layer-page">
+  <div class="page-heading">
+    <div>
+      <div class="eyebrow">Layer Farm ERP <span>/</span> Procurement</div>
+      <h1>Purchase Management</h1>
+      <p>Record bird, feed, medicine, and farm material purchases — automatically updates stock and supplier accounting.</p>
+    </div>
+    <div class="heading-actions">
+      <button class="button button-secondary" type="button" (click)="loadAll()" [disabled]="loading">↻ Refresh</button>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="panel-head">
+      <h2>New Purchase Bill</h2>
+      <span class="badge blue">Subtotal: ₹{{ computedSubtotal | number:'1.2-2' }} | GST: ₹{{ computedGst | number:'1.2-2' }} | Total: ₹{{ computedTotal | number:'1.2-2' }}</span>
+    </div>
+    <div class="panel-body">
+      <div class="form-grid">
+        <div class="field"><label>Purchase Date *</label><input type="date" [(ngModel)]="form.purchaseDate"></div>
+        <div class="field"><label>Purchase Invoice No.</label><input [(ngModel)]="form.invoiceNo" placeholder="Auto if blank"></div>
+        <div class="field">
+          <label>Payment Mode *</label>
+          <select [(ngModel)]="form.paymentMode" (ngModelChange)="onModeChange()">
+            <option value="CREDIT">Credit (Supplier Payable)</option>
+            <option value="CASH">Cash Paid</option>
+            <option value="BANK">Bank / UPI Paid</option>
+          </select>
+        </div>
+        @if (form.paymentMode === 'CREDIT') {
+          <div class="field">
+            <label>Supplier (Sundry Creditor) *</label>
+            <select [(ngModel)]="form.buyingPartyId">
+              @for (sp of suppliers; track sp['_demoId']) { <option [ngValue]="+sp['_demoId']">{{ sp['name'] }}</option> }
+            </select>
+          </div>
+        } @else {
+          <div class="field">
+            <label>Paid From Cash / Bank *</label>
+            <select [(ngModel)]="form.cashBankLedgerId">
+              @for (l of cashBankLedgers; track l.id) { <option [ngValue]="l.id">{{ l.name }}</option> }
+            </select>
+          </div>
+        }
+        <div class="field">
+          <label>Payment Status</label>
+          <select [(ngModel)]="form.paymentStatus">
+            <option value="UNPAID">Unpaid</option>
+            <option value="PARTIAL">Partial</option>
+            <option value="PAID">Paid</option>
+          </select>
+        </div>
+        <div class="field"><label>Notes</label><input [(ngModel)]="form.notes" placeholder="Optional remarks"></div>
+      </div>
+
+      <h3 style="font-size:12px;color:#34443a;margin:16px 0 8px;">Purchase Items</h3>
+      <div class="table-scroll">
+        <table class="data-table">
+          <thead><tr><th>Category</th><th>Item / Batch &amp; Shed</th><th class="num">Qty</th><th class="num">Rate (₹)</th><th class="num">GST %</th><th class="num">Line Total (₹)</th><th class="num">Action</th></tr></thead>
+          <tbody>
+            @for (line of lines; track $index) {
+              <tr>
+                <td>
+                  <select [(ngModel)]="line.itemType" (ngModelChange)="onLineTypeChange(line)">
+                    <option value="FEED">Feed</option>
+                    <option value="MEDICINE">Medicine</option>
+                    <option value="MATERIAL">Farm Material</option>
+                    <option value="BIRD">Live Birds</option>
+                  </select>
+                </td>
+                <td>
+                  @if (line.itemType === 'BIRD') {
+                    <div style="display:flex;gap:6px;">
+                      <select [(ngModel)]="line.batchId" aria-label="Bird Batch">
+                        @for (b of batches; track b.id) { <option [ngValue]="b.id">{{ b.batchCode }}</option> }
+                      </select>
+                      <select [(ngModel)]="line.shedId" aria-label="Target Shed">
+                        @for (s of sheds; track s.id) { <option [ngValue]="s.id">{{ s.name }}</option> }
+                      </select>
+                    </div>
+                  } @else {
+                    <select [(ngModel)]="line.itemId" aria-label="Item">
+                      @for (it of itemsForType(line.itemType); track it.id) {
+                        <option [ngValue]="it.id">{{ it.name }} ({{ it.unit }})</option>
+                      }
+                    </select>
+                  }
+                </td>
+                <td class="num"><input type="number" step="0.001" min="0.001" [(ngModel)]="line.qty" style="width:90px;text-align:right;"></td>
+                <td class="num"><input type="number" step="0.01" min="0" [(ngModel)]="line.rate" style="width:95px;text-align:right;"></td>
+                <td class="num"><input type="number" step="0.5" min="0" [(ngModel)]="line.gstPercent" style="width:70px;text-align:right;"></td>
+                <td class="num"><strong>₹{{ ((line.qty * line.rate) * (1 + line.gstPercent / 100)) | number:'1.2-2' }}</strong></td>
+                <td class="row-actions"><button class="link-btn danger" type="button" (click)="removeLine($index)" [disabled]="lines.length <= 1">Remove</button></td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      <div class="form-actions" style="justify-content:space-between;">
+        <button class="button button-secondary" type="button" (click)="addLine()">＋ Add Line</button>
+        <button class="button button-primary" type="button" (click)="savePurchase()" [disabled]="saving || computedTotal <= 0">Post Purchase (₹{{ computedTotal | number:'1.2-2' }})</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="panel-head"><h2>Purchase History</h2></div>
+    @if (!purchases.length) {
+      <div class="empty-state">No purchases recorded yet.</div>
+    } @else {
+      <div class="table-scroll">
+        <table class="data-table">
+          <thead><tr><th>Date</th><th>Invoice No.</th><th>Supplier</th><th>Mode</th><th>Status</th><th>Items</th><th class="num">GST (₹)</th><th class="num">Total (₹)</th><th class="num">Actions</th></tr></thead>
+          <tbody>
+            @for (p of purchases; track p.id) {
+              <tr>
+                <td>{{ p.purchaseDate }}</td>
+                <td><strong>{{ p.invoiceNo }}</strong></td>
+                <td>{{ p.supplierName }}</td>
+                <td><span class="badge blue">{{ p.paymentMode }}</span></td>
+                <td><span class="badge" [class.green]="p.status === 'POSTED'" [class.amber]="p.status !== 'POSTED'">{{ p.status }} · {{ p.paymentStatus }}</span></td>
+                <td>
+                  @for (l of p.lines; track l.id) {
+                    <span class="badge muted" style="margin-right:4px;">{{ l.itemLabel }} × {{ l.qty }}</span>
+                  }
+                </td>
+                <td class="num">₹{{ p.gstAmount | number:'1.2-2' }}</td>
+                <td class="num"><strong>₹{{ p.totalAmount | number:'1.2-2' }}</strong></td>
+                <td class="row-actions">
+                  @if (p.status === 'POSTED') { <button class="link-btn danger" type="button" (click)="cancelPurchase(p)">Cancel &amp; Reverse</button> }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  </div>
+</section>

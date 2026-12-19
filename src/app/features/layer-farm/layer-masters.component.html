@@ -1,0 +1,235 @@
+<section class="layer-page">
+  <div class="page-heading">
+    <div>
+      <div class="eyebrow">Layer Farm ERP <span>/</span> Master Data</div>
+      <h1>Farm Masters</h1>
+      <p>Configure poultry sheds, egg godowns, feed &amp; medicine items, and egg grading categories.</p>
+    </div>
+    <div class="heading-actions">
+      <button class="button button-secondary" type="button" (click)="loadAll()" [disabled]="loading">↻ Refresh</button>
+    </div>
+  </div>
+
+  <div class="tabs-bar" role="tablist">
+    <button class="tab-btn" [class.active]="tab === 'sheds'" type="button" (click)="tab = 'sheds'">Sheds ({{ sheds.length }})</button>
+    <button class="tab-btn" [class.active]="tab === 'godowns'" type="button" (click)="tab = 'godowns'">Godowns ({{ godowns.length }})</button>
+    <button class="tab-btn" [class.active]="tab === 'items'" type="button" (click)="tab = 'items'">Feed &amp; Medicines ({{ items.length }})</button>
+    <button class="tab-btn" [class.active]="tab === 'grades'" type="button" (click)="tab = 'grades'">Egg Grades ({{ grades.length }})</button>
+  </div>
+
+  @if (tab === 'sheds') {
+    <div class="panel">
+      <div class="panel-head"><h2>{{ shedForm.id ? 'Edit Shed' : 'Add Shed' }}</h2></div>
+      <div class="panel-body">
+        <div class="form-grid">
+          <div class="field"><label>Shed Code *</label><input [(ngModel)]="shedForm.code" placeholder="e.g. SH-01"></div>
+          <div class="field"><label>Shed Name *</label><input [(ngModel)]="shedForm.name" placeholder="e.g. Layer Shed 1"></div>
+          <div class="field"><label>Bird Capacity</label><input type="number" min="0" [(ngModel)]="shedForm.capacity"></div>
+          <div class="field"><label>Location</label><input [(ngModel)]="shedForm.location" placeholder="Farm block / zone"></div>
+        </div>
+        <div class="form-actions">
+          @if (shedForm.id) { <button class="button button-secondary" type="button" (click)="resetShed()">Cancel</button> }
+          <button class="button button-primary" type="button" (click)="saveShed()" [disabled]="saving">{{ shedForm.id ? 'Update Shed' : 'Save Shed' }}</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-head"><h2>Poultry Sheds</h2></div>
+      @if (!sheds.length) {
+        <div class="empty-state">No sheds configured yet. Add your first shed above.</div>
+      } @else {
+        <div class="table-scroll">
+          <table class="data-table">
+            <thead><tr><th>Code</th><th>Name</th><th class="num">Capacity</th><th>Location</th><th>Status</th><th class="num">Actions</th></tr></thead>
+            <tbody>
+              @for (s of sheds; track s.id) {
+                <tr>
+                  <td><strong>{{ s.code }}</strong></td>
+                  <td>{{ s.name }}</td>
+                  <td class="num">{{ s.capacity | number }}</td>
+                  <td>{{ s.location || '—' }}</td>
+                  <td><span class="badge" [class.green]="s.isActive" [class.muted]="!s.isActive">{{ s.isActive ? 'Active' : 'Inactive' }}</span></td>
+                  <td class="row-actions">
+                    <button class="link-btn" type="button" (click)="editShed(s)">Edit</button>
+                    <button class="link-btn danger" type="button" (click)="deleteShed(s)">Delete</button>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    </div>
+  }
+
+  @if (tab === 'godowns') {
+    <div class="panel">
+      <div class="panel-head"><h2>{{ godownForm.id ? 'Edit Godown' : 'Add Godown' }}</h2></div>
+      <div class="panel-body">
+        <div class="form-grid">
+          <div class="field"><label>Godown Code *</label><input [(ngModel)]="godownForm.code" placeholder="e.g. GD-01"></div>
+          <div class="field"><label>Godown Name *</label><input [(ngModel)]="godownForm.name" placeholder="e.g. Main Egg Store"></div>
+          <div class="field"><label>Location</label><input [(ngModel)]="godownForm.location" placeholder="Storage location"></div>
+        </div>
+        <div class="form-actions">
+          @if (godownForm.id) { <button class="button button-secondary" type="button" (click)="resetGodown()">Cancel</button> }
+          <button class="button button-primary" type="button" (click)="saveGodown()" [disabled]="saving">{{ godownForm.id ? 'Update Godown' : 'Save Godown' }}</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-head"><h2>Godowns</h2></div>
+      @if (!godowns.length) {
+        <div class="empty-state">No godowns configured yet. Add an egg/feed godown above.</div>
+      } @else {
+        <div class="table-scroll">
+          <table class="data-table">
+            <thead><tr><th>Code</th><th>Name</th><th>Location</th><th>Status</th><th class="num">Actions</th></tr></thead>
+            <tbody>
+              @for (g of godowns; track g.id) {
+                <tr>
+                  <td><strong>{{ g.code }}</strong></td>
+                  <td>{{ g.name }}</td>
+                  <td>{{ g.location || '—' }}</td>
+                  <td><span class="badge" [class.green]="g.isActive" [class.muted]="!g.isActive">{{ g.isActive ? 'Active' : 'Inactive' }}</span></td>
+                  <td class="row-actions">
+                    <button class="link-btn" type="button" (click)="editGodown(g)">Edit</button>
+                    <button class="link-btn danger" type="button" (click)="deleteGodown(g)">Delete</button>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    </div>
+  }
+
+  @if (tab === 'items') {
+    <div class="panel">
+      <div class="panel-head"><h2>{{ itemForm.id ? 'Edit Item' : 'Add Feed / Medicine / Material' }}</h2></div>
+      <div class="panel-body">
+        <div class="form-grid">
+          <div class="field">
+            <label>Category *</label>
+            <select [(ngModel)]="itemForm.category">
+              <option value="FEED">Feed</option>
+              <option value="MEDICINE">Medicine</option>
+              <option value="MATERIAL">Farm Material</option>
+            </select>
+          </div>
+          <div class="field"><label>Item Name *</label><input [(ngModel)]="itemForm.name" placeholder="e.g. Layer Mash / Calcium Tonic"></div>
+          <div class="field"><label>SKU / Code</label><input [(ngModel)]="itemForm.sku" placeholder="Optional code"></div>
+          <div class="field">
+            <label>Unit *</label>
+            <input [(ngModel)]="itemForm.unit" placeholder="kg / bag / ml / ltr / pcs">
+          </div>
+          @if (!itemForm.id) {
+            <div class="field"><label>Opening Stock</label><input type="number" step="0.001" min="0" [(ngModel)]="itemForm.openingStock"></div>
+          }
+          <div class="field"><label>Low-Stock Alert Level</label><input type="number" step="0.001" min="0" [(ngModel)]="itemForm.minStockAlert"></div>
+        </div>
+        <div class="form-actions">
+          @if (itemForm.id) { <button class="button button-secondary" type="button" (click)="resetItem()">Cancel</button> }
+          <button class="button button-primary" type="button" (click)="saveItem()" [disabled]="saving">{{ itemForm.id ? 'Update Item' : 'Save Item' }}</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-head">
+        <h2>Feed, Medicines &amp; Materials Stock</h2>
+        <select [(ngModel)]="itemCategoryFilter" aria-label="Filter items by category">
+          <option value="">All Categories</option>
+          <option value="FEED">Feed Only</option>
+          <option value="MEDICINE">Medicines Only</option>
+          <option value="MATERIAL">Materials Only</option>
+        </select>
+      </div>
+      @if (!filteredItems.length) {
+        <div class="empty-state">No items found. Add feed or medicine items above (with opening stock if already on hand).</div>
+      } @else {
+        <div class="table-scroll">
+          <table class="data-table">
+            <thead><tr><th>Category</th><th>SKU</th><th>Name</th><th>Unit</th><th class="num">Current Stock</th><th class="num">Alert Level</th><th>Status</th><th class="num">Actions</th></tr></thead>
+            <tbody>
+              @for (item of filteredItems; track item.id) {
+                <tr>
+                  <td><span class="badge blue">{{ item.category }}</span></td>
+                  <td>{{ item.sku || '—' }}</td>
+                  <td><strong>{{ item.name }}</strong></td>
+                  <td>{{ item.unit }}</td>
+                  <td class="num"><strong>{{ item.currentStock | number:'1.0-3' }}</strong></td>
+                  <td class="num">{{ item.minStockAlert | number:'1.0-3' }}</td>
+                  <td>
+                    @if (item.minStockAlert > 0 && item.currentStock <= item.minStockAlert) {
+                      <span class="badge red">Low Stock</span>
+                    } @else {
+                      <span class="badge green">OK</span>
+                    }
+                  </td>
+                  <td class="row-actions">
+                    <button class="link-btn" type="button" (click)="editItem(item)">Edit</button>
+                    <button class="link-btn danger" type="button" (click)="deleteItem(item)">Delete</button>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    </div>
+  }
+
+  @if (tab === 'grades') {
+    <div class="panel">
+      <div class="panel-head"><h2>{{ gradeForm.id ? 'Edit Egg Grade' : 'Add Egg Grade' }}</h2></div>
+      <div class="panel-body">
+        <div class="form-grid">
+          <div class="field"><label>Grade Name *</label><input [(ngModel)]="gradeForm.name" placeholder="e.g. Jumbo"></div>
+          <div class="field"><label>Sort Order</label><input type="number" [(ngModel)]="gradeForm.sortOrder"></div>
+          <div class="field">
+            <label>Damaged / Cracked?</label>
+            <select [(ngModel)]="gradeForm.isDamage">
+              <option [ngValue]="false">Saleable Grade</option>
+              <option [ngValue]="true">Cracked / Damaged</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-actions">
+          @if (gradeForm.id) { <button class="button button-secondary" type="button" (click)="resetGrade()">Cancel</button> }
+          <button class="button button-primary" type="button" (click)="saveGrade()" [disabled]="saving">{{ gradeForm.id ? 'Update Grade' : 'Save Grade' }}</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-head"><h2>Configurable Egg Grades</h2></div>
+      <div class="table-scroll">
+        <table class="data-table">
+          <thead><tr><th>Order</th><th>Grade Name</th><th>Type</th><th>Status</th><th class="num">Actions</th></tr></thead>
+          <tbody>
+            @for (g of grades; track g.id) {
+              <tr>
+                <td>{{ g.sortOrder }}</td>
+                <td><strong>{{ g.name }}</strong> @if (g.isSystem) { <span class="badge muted">System</span> }</td>
+                <td><span class="badge" [class.amber]="g.isDamage" [class.green]="!g.isDamage">{{ g.isDamage ? 'Damage / Cracked' : 'Saleable' }}</span></td>
+                <td><span class="badge green">{{ g.isActive ? 'Active' : 'Inactive' }}</span></td>
+                <td class="row-actions">
+                  @if (!g.isSystem) {
+                    <button class="link-btn" type="button" (click)="editGrade(g)">Edit</button>
+                    <button class="link-btn danger" type="button" (click)="deleteGrade(g)">Delete</button>
+                  } @else {
+                    <span class="badge muted">Default Pool</span>
+                  }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </div>
+  }
+</section>

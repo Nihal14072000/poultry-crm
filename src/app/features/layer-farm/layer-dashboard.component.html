@@ -1,0 +1,76 @@
+<section class="layer-page">
+  <div class="page-heading">
+    <div>
+      <div class="eyebrow">Layer Farm ERP <span>/</span> Executive Overview</div>
+      <h1>Layer Farm Dashboard</h1>
+      <p>Centralized live view of flock stock, daily egg output, feed &amp; medicine use, cash/bank balances, and alerts.</p>
+    </div>
+    <div class="heading-actions">
+      <button class="button button-secondary" [class.button-primary]="preset === 'DAILY'" type="button" (click)="setPreset('DAILY')">Daily</button>
+      <button class="button button-secondary" [class.button-primary]="preset === 'WEEKLY'" type="button" (click)="setPreset('WEEKLY')">Weekly</button>
+      <button class="button button-secondary" [class.button-primary]="preset === 'MONTHLY'" type="button" (click)="setPreset('MONTHLY')">Monthly</button>
+      <button class="button button-secondary" [class.button-primary]="preset === 'YEARLY'" type="button" (click)="setPreset('YEARLY')">Yearly</button>
+      <label class="date-filter">From <input type="date" [(ngModel)]="fromDate" (change)="preset = 'CUSTOM'; load()"></label>
+      <label class="date-filter">To <input type="date" [(ngModel)]="toDate" (change)="preset = 'CUSTOM'; load()"></label>
+      <button class="button button-secondary" type="button" (click)="load()" [disabled]="loading">↻ Refresh</button>
+    </div>
+  </div>
+
+  @if (dashboard; as d) {
+    <div class="kpi-grid">
+      <div class="kpi-card"><span>Total / Current Birds</span><strong>{{ d.currentBirdStock | number }}</strong><small>Live flock stock</small></div>
+      <div class="kpi-card" [class.warn]="d.periodMortality > 0"><span>Mortality</span><strong>{{ d.periodMortality | number }}</strong><small>{{ d.fromDate }} to {{ d.toDate }}</small></div>
+      <div class="kpi-card"><span>Egg Production</span><strong>{{ d.periodEggsProduced | number }}</strong><small>Collected in period</small></div>
+      <div class="kpi-card"><span>Eggs Available in Stock</span><strong>{{ d.totalEggsAvailableInStock | number }}</strong><small>All godowns &amp; grades</small></div>
+      <div class="kpi-card"><span>Feed Consumed</span><strong>{{ d.periodFeedConsumed | number:'1.0-2' }}</strong><small>Units in period</small></div>
+      <div class="kpi-card"><span>Medicine Used</span><strong>{{ d.periodMedicineConsumed | number:'1.0-2' }}</strong><small>Units in period</small></div>
+      <div class="kpi-card"><span>Egg Sales</span><strong>{{ d.periodEggSalesQty | number }}</strong><small>Value: ₹{{ d.periodEggSalesValue | number:'1.2-2' }}</small></div>
+      <div class="kpi-card"><span>Purchase Value</span><strong>₹{{ d.periodPurchaseValue | number:'1.2-2' }}</strong><small>Posted purchases</small></div>
+      <div class="kpi-card"><span>Total Sales Value</span><strong>₹{{ d.periodSalesValue | number:'1.2-2' }}</strong><small>Eggs, birds &amp; other</small></div>
+      <div class="kpi-card"><span>Cash Balance</span><strong>₹{{ d.cashBalance | number:'1.2-2' }}</strong><small>Cash-in-Hand ledgers</small></div>
+      <div class="kpi-card"><span>Bank Balance</span><strong>₹{{ d.bankBalance | number:'1.2-2' }}</strong><small>Bank Account ledgers</small></div>
+      <div class="kpi-card"><span>Sundry Debtors</span><strong>₹{{ d.customerOutstanding | number:'1.2-2' }}</strong><small>Customer receivables</small></div>
+      <div class="kpi-card"><span>Sundry Creditors</span><strong>₹{{ d.supplierOutstanding | number:'1.2-2' }}</strong><small>Supplier payables</small></div>
+      <div class="kpi-card"><span>Farm Expenses</span><strong>₹{{ d.periodFarmExpenses | number:'1.2-2' }}</strong><small>Posted expenses</small></div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-head">
+        <h2>Notifications &amp; Alerts</h2>
+        <span class="badge" [class.red]="d.alerts.length > 0" [class.green]="!d.alerts.length">{{ d.alerts.length }} active alert(s)</span>
+      </div>
+      @if (!d.alerts.length) {
+        <div class="empty-state">All farm stocks, mortality rates, and accounting books look healthy.</div>
+      } @else {
+        <div class="table-scroll">
+          <table class="data-table">
+            <thead><tr><th>Severity</th><th>Category</th><th>Alert</th><th>Details</th></tr></thead>
+            <tbody>
+              @for (a of d.alerts; track $index) {
+                <tr>
+                  <td><span class="badge" [class.red]="a.severity === 'HIGH'" [class.amber]="a.severity === 'MEDIUM'" [class.blue]="a.severity === 'LOW'">{{ a.severity }}</span></td>
+                  <td>{{ a.category }}</td>
+                  <td><strong>{{ a.title }}</strong></td>
+                  <td>{{ a.detail }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    </div>
+
+    <div class="panel">
+      <div class="panel-head"><h2>Quick Navigation</h2></div>
+      <div class="panel-body" style="display:flex;flex-wrap:wrap;gap:8px;">
+        <a class="button button-primary" routerLink="/layer/daily-operations">Daily Operations</a>
+        <a class="button button-secondary" routerLink="/layer/egg-grading">Egg Grading &amp; Transfers</a>
+        <a class="button button-secondary" routerLink="/layer/purchases">Record Purchase</a>
+        <a class="button button-secondary" routerLink="/layer/sales">Record Sale</a>
+        <a class="button button-secondary" routerLink="/layer/expenses">Farm Expenses</a>
+        <a class="button button-secondary" routerLink="/layer/accounting">Vouchers &amp; Ledgers</a>
+        <a class="button button-secondary" routerLink="/layer/reports">Reports &amp; Exports</a>
+      </div>
+    </div>
+  }
+</section>

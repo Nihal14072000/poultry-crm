@@ -1,0 +1,376 @@
+<section class="layer-page">
+  <div class="page-heading">
+    <div>
+      <div class="eyebrow">Layer Farm ERP <span>/</span> Tally-style Accounting</div>
+      <h1>Accounting, Vouchers &amp; Ledgers</h1>
+      <p>Double-entry chart of accounts, all 8 voucher types, cash &amp; bank reconciliation, and customer/supplier ledgers.</p>
+    </div>
+    <div class="heading-actions">
+      <button class="button button-secondary" type="button" (click)="loadAll()" [disabled]="loading">↻ Refresh</button>
+    </div>
+  </div>
+
+  @if (overview; as ov) {
+    <div class="kpi-grid">
+      <div class="kpi-card"><span>Cash-in-Hand</span><strong>₹{{ ov.cashBalance | number:'1.2-2' }}</strong><small>Book cash balance</small></div>
+      <div class="kpi-card"><span>Bank Accounts</span><strong>₹{{ ov.bankBalance | number:'1.2-2' }}</strong><small>All bank ledgers</small></div>
+      <div class="kpi-card"><span>Sundry Debtors</span><strong>₹{{ ov.sundryDebtorsTotal | number:'1.2-2' }}</strong><small>Customer receivables</small></div>
+      <div class="kpi-card"><span>Sundry Creditors</span><strong>₹{{ ov.sundryCreditorsTotal | number:'1.2-2' }}</strong><small>Supplier payables</small></div>
+      <div class="kpi-card"><span>Posted Vouchers</span><strong>{{ ov.postedVouchersCount }}</strong><small>Active double-entry vouchers</small></div>
+    </div>
+  }
+
+  <div class="tabs-bar" role="tablist">
+    <button class="tab-btn" [class.active]="tab === 'vouchers'" type="button" (click)="tab = 'vouchers'">Accounting Vouchers</button>
+    <button class="tab-btn" [class.active]="tab === 'cash-bank'" type="button" (click)="tab = 'cash-bank'">Cash &amp; Bank</button>
+    <button class="tab-btn" [class.active]="tab === 'party-ledgers'" type="button" (click)="tab = 'party-ledgers'">Customer &amp; Supplier Ledgers</button>
+    <button class="tab-btn" [class.active]="tab === 'coa'" type="button" (click)="tab = 'coa'">Chart of Accounts</button>
+  </div>
+
+  @if (tab === 'vouchers') {
+    <div class="panel">
+      <div class="panel-head">
+        <h2>Post Accounting Voucher</h2>
+        <button class="link-btn" type="button" (click)="multiLineMode = !multiLineMode">{{ multiLineMode ? 'Switch to Quick 2-Ledger Entry' : 'Switch to Multi-Line Tally Mode' }}</button>
+      </div>
+      <div class="panel-body">
+        <div class="form-grid">
+          <div class="field">
+            <label>Voucher Type *</label>
+            <select [(ngModel)]="voucherForm.voucherType" (ngModelChange)="onVoucherTypeChange()">
+              @for (vt of voucherTypes; track vt.code) { <option [value]="vt.code">{{ vt.label }}</option> }
+            </select>
+          </div>
+          <div class="field"><label>Voucher Date *</label><input type="date" [(ngModel)]="voucherForm.voucherDate"></div>
+          <div class="field"><label>Reference / Invoice No.</label><input [(ngModel)]="voucherForm.referenceNo" placeholder="Optional bill/cheque ref"></div>
+          <div class="field"><label>Narration</label><input [(ngModel)]="voucherForm.narration" placeholder="Transaction description"></div>
+        </div>
+
+        @if (!multiLineMode) {
+          <div class="form-grid" style="margin-top:12px;">
+            <div class="field">
+              <label>Debit Account (Dr) *</label>
+              <select [(ngModel)]="voucherForm.debitLedgerId">
+                @for (l of voucherLedgerOptions; track l.id) { <option [ngValue]="l.id">{{ l.name }} [{{ l.groupName }}]</option> }
+              </select>
+            </div>
+            <div class="field">
+              <label>Credit Account (Cr) *</label>
+              <select [(ngModel)]="voucherForm.creditLedgerId">
+                @for (l of voucherLedgerOptions; track l.id) { <option [ngValue]="l.id">{{ l.name }} [{{ l.groupName }}]</option> }
+              </select>
+            </div>
+            <div class="field"><label>Amount (₹) *</label><input type="number" step="0.01" min="0.01" [(ngModel)]="voucherForm.amount"></div>
+          </div>
+        } @else {
+          <div style="margin-top:14px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+              <strong style="font-size:12px;color:#34443a;">Double-Entry Lines</strong>
+              <span class="badge" [class.green]="journalDebitTotal > 0 && journalDebitTotal === journalCreditTotal" [class.red]="journalDebitTotal !== journalCreditTotal">
+                Dr: ₹{{ journalDebitTotal | number:'1.2-2' }} | Cr: ₹{{ journalCreditTotal | number:'1.2-2' }}
+              </span>
+            </div>
+            <div class="table-scroll">
+              <table class="data-table">
+                <thead><tr><th>Ledger</th><th class="num">Debit (₹)</th><th class="num">Credit (₹)</th><th>Line Narration</th><th class="num">Action</th></tr></thead>
+                <tbody>
+                  @for (jl of journalLines; track $index) {
+                    <tr>
+                      <td>
+                        <select [(ngModel)]="jl.ledgerId" style="min-width:200px;">
+                          @for (l of ledgers; track l.id) { <option [ngValue]="l.id">{{ l.name }} [{{ l.groupName }}]</option> }
+                        </select>
+                      </td>
+                      <td class="num"><input type="number" step="0.01" min="0" [(ngModel)]="jl.debitAmount" style="width:110px;text-align:right;"></td>
+                      <td class="num"><input type="number" step="0.01" min="0" [(ngModel)]="jl.creditAmount" style="width:110px;text-align:right;"></td>
+                      <td><input [(ngModel)]="jl.lineNarration" placeholder="Optional note" style="width:160px;"></td>
+                      <td class="row-actions"><button class="link-btn danger" type="button" (click)="removeJournalLine($index)" [disabled]="journalLines.length <= 2">Remove</button></td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+            <div style="margin-top:8px;">
+              <button class="button button-secondary" type="button" (click)="addJournalLine()">＋ Add Line</button>
+            </div>
+          </div>
+        }
+
+        <div class="form-actions">
+          <button class="button button-primary" type="button" (click)="saveVoucher()" [disabled]="saving || !ledgers.length">Post Voucher</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-head"><h2>Voucher Register (Day Book)</h2></div>
+      <div class="panel-body">
+        <div class="form-grid">
+          <div class="field">
+            <label>Voucher Type</label>
+            <select [(ngModel)]="voucherFilter.voucherType">
+              <option value="">All 8 Types</option>
+              @for (vt of voucherTypes; track vt.code) { <option [value]="vt.code">{{ vt.label }}</option> }
+            </select>
+          </div>
+          <div class="field"><label>From Date</label><input type="date" [(ngModel)]="voucherFilter.fromDate"></div>
+          <div class="field"><label>To Date</label><input type="date" [(ngModel)]="voucherFilter.toDate"></div>
+        </div>
+        <div class="form-actions"><button class="button button-secondary" type="button" (click)="applyVoucherFilters()">Filter Vouchers</button></div>
+      </div>
+      @if (!vouchers.length) {
+        <div class="empty-state">No accounting vouchers posted yet.</div>
+      } @else {
+        <div class="table-scroll">
+          <table class="data-table">
+            <thead><tr><th>Voucher No.</th><th>Date</th><th>FY</th><th>Type</th><th>Ref</th><th class="num">Amount</th><th>Narration</th><th>Status</th><th class="num">Actions</th></tr></thead>
+            <tbody>
+              @for (v of vouchers; track v.id) {
+                <tr>
+                  <td><strong>{{ v.voucherNo }}</strong></td>
+                  <td>{{ v.voucherDate }}</td>
+                  <td>{{ v.financialYear }}</td>
+                  <td><span class="badge blue">{{ v.voucherType }}</span></td>
+                  <td>{{ v.referenceNo || '—' }}</td>
+                  <td class="num"><strong>₹{{ v.totalAmount | number:'1.2-2' }}</strong></td>
+                  <td>{{ v.narration || '—' }}</td>
+                  <td><span class="badge" [class.green]="v.status === 'POSTED'" [class.amber]="v.status === 'REVERSED'">{{ v.status }}</span></td>
+                  <td class="row-actions">
+                    <button class="link-btn" type="button" (click)="expandedVoucherId = expandedVoucherId === v.id ? null : v.id">{{ expandedVoucherId === v.id ? 'Hide Lines' : 'View Lines' }}</button>
+                    @if (v.status === 'POSTED') {
+                      <button class="link-btn danger" type="button" (click)="reverseVoucher(v)">Reverse</button>
+                    }
+                  </td>
+                </tr>
+                @if (expandedVoucherId === v.id) {
+                  <tr>
+                    <td colspan="9" style="background:#f8faf7;padding:12px;">
+                      <table class="data-table">
+                        <thead><tr><th>#</th><th>Ledger</th><th>Group</th><th class="num">Debit (₹)</th><th class="num">Credit (₹)</th><th>Line Note</th></tr></thead>
+                        <tbody>
+                          @for (l of v.lines; track l.id) {
+                            <tr>
+                              <td>{{ l.lineOrder }}</td>
+                              <td><strong>{{ l.ledgerName }}</strong></td>
+                              <td>{{ l.groupName }}</td>
+                              <td class="num">{{ l.debitAmount > 0 ? ('₹' + (l.debitAmount | number:'1.2-2')) : '—' }}</td>
+                              <td class="num">{{ l.creditAmount > 0 ? ('₹' + (l.creditAmount | number:'1.2-2')) : '—' }}</td>
+                              <td>{{ l.lineNarration || '—' }}</td>
+                            </tr>
+                          }
+                        </tbody>
+                      </table>
+                    </td>
+                  </tr>
+                }
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    </div>
+  }
+
+  @if (tab === 'cash-bank' && cashBank; as cb) {
+    <div class="kpi-grid">
+      @for (acc of cb.accounts; track acc.ledgerId) {
+        <div class="kpi-card">
+          <span>{{ acc.groupName }} · {{ acc.name }}</span>
+          <strong>₹{{ acc.bookBalance | number:'1.2-2' }} {{ acc.bookBalanceType }}</strong>
+          <small>Reconciled: ₹{{ acc.reconciledBalance | number:'1.2-2' }} {{ acc.reconciledBalanceType }} · Pending: {{ acc.pendingEntriesCount }}</small>
+        </div>
+      }
+    </div>
+
+    <div class="panel">
+      <div class="panel-head"><h2>Cash Deposit / Withdrawal / Bank Transfer (Contra)</h2></div>
+      <div class="panel-body">
+        <div class="form-grid">
+          <div class="field"><label>Date *</label><input type="date" [(ngModel)]="contraForm.date"></div>
+          <div class="field">
+            <label>From Account (Credit) *</label>
+            <select [(ngModel)]="contraForm.fromLedgerId">
+              @for (l of cashBankLedgers; track l.id) { <option [ngValue]="l.id">{{ l.name }}</option> }
+            </select>
+          </div>
+          <div class="field">
+            <label>To Account (Debit) *</label>
+            <select [(ngModel)]="contraForm.toLedgerId">
+              @for (l of cashBankLedgers; track l.id) { <option [ngValue]="l.id">{{ l.name }}</option> }
+            </select>
+          </div>
+          <div class="field"><label>Amount (₹) *</label><input type="number" step="0.01" min="0.01" [(ngModel)]="contraForm.amount"></div>
+          <div class="field wide"><label>Description</label><input [(ngModel)]="contraForm.notes" placeholder="e.g. Cash deposited to bank / ATM withdrawal"></div>
+        </div>
+        <div class="form-actions">
+          <button class="button button-primary" type="button" (click)="saveContraTransfer()" [disabled]="saving || cashBankLedgers.length < 2">Post Contra Transfer</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-head"><h2>Bank Reconciliation Register</h2></div>
+      @if (!cb.bankEntries.length) {
+        <div class="empty-state">No bank transactions recorded yet.</div>
+      } @else {
+        <div class="table-scroll">
+          <table class="data-table">
+            <thead><tr><th>Date</th><th>Voucher</th><th>Type</th><th>Bank Account</th><th class="num">Deposit (Dr)</th><th class="num">Withdrawal (Cr)</th><th>Narration</th><th>Status</th><th class="num">Reconcile</th></tr></thead>
+            <tbody>
+              @for (e of cb.bankEntries; track e.voucherLineId) {
+                <tr>
+                  <td>{{ e.voucherDate }}</td>
+                  <td><strong>{{ e.voucherNo }}</strong></td>
+                  <td>{{ e.voucherType }}</td>
+                  <td>{{ e.bankLedgerName }}</td>
+                  <td class="num">{{ e.debitAmount > 0 ? ('₹' + (e.debitAmount | number:'1.2-2')) : '—' }}</td>
+                  <td class="num">{{ e.creditAmount > 0 ? ('₹' + (e.creditAmount | number:'1.2-2')) : '—' }}</td>
+                  <td>{{ e.narration || '—' }}</td>
+                  <td><span class="badge" [class.green]="e.bankCleared" [class.amber]="!e.bankCleared">{{ e.bankCleared ? ('Cleared ' + (e.bankClearDate || '')) : 'Pending' }}</span></td>
+                  <td class="row-actions"><button class="link-btn" type="button" (click)="toggleReconcile(e)">{{ e.bankCleared ? 'Unclear' : 'Mark Cleared' }}</button></td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    </div>
+  }
+
+  @if (tab === 'party-ledgers') {
+    <div class="panel">
+      <div class="panel-head">
+        <h2>Customer &amp; Supplier Ledgers</h2>
+        <select [(ngModel)]="partyTypeFilter" aria-label="Filter party type">
+          <option value="">All Customers &amp; Suppliers</option>
+          <option value="SELLING">Customers (Sundry Debtors)</option>
+          <option value="BUYING">Suppliers (Sundry Creditors)</option>
+        </select>
+      </div>
+      @if (!filteredPartySummaries.length) {
+        <div class="empty-state">No customers or suppliers found. Add Sundry Debtors / Sundry Creditors under Entities to create ledgers automatically.</div>
+      } @else {
+        <div class="table-scroll">
+          <table class="data-table">
+            <thead><tr><th>Party Ledger</th><th>Type</th><th class="num">Opening</th><th class="num">Total Debit</th><th class="num">Total Credit</th><th class="num">Closing</th><th class="num">Pending Due</th><th class="num">Statement</th></tr></thead>
+            <tbody>
+              @for (p of filteredPartySummaries; track p.ledgerId) {
+                <tr>
+                  <td><strong>{{ p.partyName }}</strong></td>
+                  <td><span class="badge" [class.blue]="p.partyType === 'SELLING'" [class.amber]="p.partyType === 'BUYING'">{{ p.partyType === 'SELLING' ? 'Customer' : 'Supplier' }}</span></td>
+                  <td class="num">₹{{ p.openingBalance | number:'1.2-2' }} {{ p.openingType }}</td>
+                  <td class="num">₹{{ p.totalDebit | number:'1.2-2' }}</td>
+                  <td class="num">₹{{ p.totalCredit | number:'1.2-2' }}</td>
+                  <td class="num"><strong>₹{{ p.closingBalance | number:'1.2-2' }} {{ p.closingType }}</strong></td>
+                  <td class="num"><strong>₹{{ p.pendingOutstanding | number:'1.2-2' }}</strong></td>
+                  <td class="row-actions"><button class="link-btn" type="button" (click)="viewPartyStatement(p)">View Ledger</button></td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    </div>
+
+    @if (selectedStatement; as st) {
+      <div class="panel">
+        <div class="panel-head">
+          <h2>Ledger Statement: {{ st.summary.partyName }}</h2>
+          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+            <input type="date" [(ngModel)]="statementFilter.fromDate">
+            <input type="date" [(ngModel)]="statementFilter.toDate">
+            <button class="button button-secondary" type="button" (click)="reloadStatement()">Apply Date Range</button>
+          </div>
+        </div>
+        <div class="panel-body">
+          <div class="kpi-grid">
+            <div class="kpi-card"><span>Opening Balance</span><strong>₹{{ st.summary.openingBalance | number:'1.2-2' }} {{ st.summary.openingType }}</strong></div>
+            <div class="kpi-card"><span>Debit Transactions</span><strong>₹{{ st.summary.totalDebit | number:'1.2-2' }}</strong></div>
+            <div class="kpi-card"><span>Credit Transactions</span><strong>₹{{ st.summary.totalCredit | number:'1.2-2' }}</strong></div>
+            <div class="kpi-card"><span>Payments Received</span><strong>₹{{ st.summary.paymentsReceived | number:'1.2-2' }}</strong></div>
+            <div class="kpi-card"><span>Payments Made</span><strong>₹{{ st.summary.paymentsMade | number:'1.2-2' }}</strong></div>
+            <div class="kpi-card"><span>Closing / Pending</span><strong>₹{{ st.summary.closingBalance | number:'1.2-2' }} {{ st.summary.closingType }}</strong></div>
+          </div>
+        </div>
+        @if (!st.entries.length) {
+          <div class="empty-state">No voucher transactions in this date range.</div>
+        } @else {
+          <div class="table-scroll">
+            <table class="data-table">
+              <thead><tr><th>Date</th><th>Voucher No.</th><th>Type</th><th>Particulars</th><th>Narration</th><th class="num">Debit (₹)</th><th class="num">Credit (₹)</th><th class="num">Running Balance</th></tr></thead>
+              <tbody>
+                @for (e of st.entries; track e.voucherNo + '-' + $index) {
+                  <tr>
+                    <td>{{ e.date }}</td>
+                    <td><strong>{{ e.voucherNo }}</strong></td>
+                    <td>{{ e.voucherType }}</td>
+                    <td>{{ e.particulars }}</td>
+                    <td>{{ e.narration || '—' }}</td>
+                    <td class="num">{{ e.debitAmount > 0 ? ('₹' + (e.debitAmount | number:'1.2-2')) : '—' }}</td>
+                    <td class="num">{{ e.creditAmount > 0 ? ('₹' + (e.creditAmount | number:'1.2-2')) : '—' }}</td>
+                    <td class="num"><strong>₹{{ e.runningBalance | number:'1.2-2' }} {{ e.runningType }}</strong></td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+      </div>
+    }
+  }
+
+  @if (tab === 'coa') {
+    <div class="panel">
+      <div class="panel-head"><h2>{{ ledgerForm.id ? 'Edit Ledger' : 'Create Custom Ledger' }}</h2></div>
+      <div class="panel-body">
+        <div class="form-grid">
+          <div class="field"><label>Ledger Name *</label><input [(ngModel)]="ledgerForm.name" placeholder="e.g. HDFC Current A/c or Shed Rent"></div>
+          <div class="field">
+            <label>Account Group *</label>
+            <select [(ngModel)]="ledgerForm.accountGroupId">
+              @for (g of groups; track g.id) { <option [ngValue]="g.id">{{ g.name }} ({{ g.nature }})</option> }
+            </select>
+          </div>
+          <div class="field"><label>Opening Balance (₹)</label><input type="number" step="0.01" min="0" [(ngModel)]="ledgerForm.openingBalance"></div>
+          <div class="field">
+            <label>Opening Type</label>
+            <select [(ngModel)]="ledgerForm.openingType">
+              <option value="DR">Debit (Dr)</option>
+              <option value="CR">Credit (Cr)</option>
+            </select>
+          </div>
+          @if (isSelectedGroupBank) {
+            <div class="field"><label>Bank Name</label><input [(ngModel)]="ledgerForm.bankName" placeholder="Bank name"></div>
+            <div class="field"><label>Account Number</label><input [(ngModel)]="ledgerForm.accountNumber" placeholder="A/C number"></div>
+            <div class="field"><label>IFSC Code</label><input [(ngModel)]="ledgerForm.ifscCode" placeholder="IFSC"></div>
+          }
+        </div>
+        <div class="form-actions">
+          @if (ledgerForm.id) { <button class="button button-secondary" type="button" (click)="resetLedgerForm()">Cancel</button> }
+          <button class="button button-primary" type="button" (click)="saveLedger()" [disabled]="saving">{{ ledgerForm.id ? 'Update Ledger' : 'Create Ledger' }}</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-head"><h2>Chart of Accounts ({{ ledgers.length }} ledgers across {{ groups.length }} groups)</h2></div>
+      <div class="table-scroll">
+        <table class="data-table">
+          <thead><tr><th>Ledger Name</th><th>Group</th><th>Nature</th><th class="num">Opening Balance</th><th class="num">Closing Balance</th><th class="num">Actions</th></tr></thead>
+          <tbody>
+            @for (l of ledgers; track l.id) {
+              <tr>
+                <td><strong>{{ l.name }}</strong> @if (l.isSystem) { <span class="badge muted">System</span> }</td>
+                <td>{{ l.groupName }}</td>
+                <td><span class="badge blue">{{ l.nature }}</span></td>
+                <td class="num">₹{{ l.openingBalance | number:'1.2-2' }} {{ l.openingType }}</td>
+                <td class="num"><strong>₹{{ l.closingBalance | number:'1.2-2' }} {{ l.closingType }}</strong></td>
+                <td class="row-actions"><button class="link-btn" type="button" (click)="editLedger(l)">Edit</button></td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </div>
+  }
+</section>

@@ -1,0 +1,264 @@
+<section class="layer-page">
+  <div class="page-heading">
+    <div>
+      <div class="eyebrow">Layer Farm ERP <span>/</span> Centralized Inventory</div>
+      <h1>Inventory &amp; Stock Register</h1>
+      <p>Live godown egg stock, feed/medicine/material balances, low-stock alerts, egg stock register, and full movement audit.</p>
+    </div>
+    <div class="heading-actions">
+      <button class="button button-secondary" type="button" (click)="loadAll()" [disabled]="loading">↻ Refresh</button>
+    </div>
+  </div>
+
+  @if (overview; as ov) {
+    <div class="kpi-grid">
+      <div class="kpi-card"><span>Total Eggs</span><strong>{{ ov.totalEggs | number }}</strong><small>Saleable: {{ ov.saleableEggs | number }}</small></div>
+      <div class="kpi-card" [class.warn]="ov.crackedOrDamagedEggs > 0"><span>Cracked / Damaged Eggs</span><strong>{{ ov.crackedOrDamagedEggs | number }}</strong><small>Tracked separately</small></div>
+      <div class="kpi-card"><span>Feed / Medicine Items</span><strong>{{ ov.itemInventory.length }}</strong><small>Active SKU stock</small></div>
+      <div class="kpi-card" [class.warn]="ov.lowStockItems.length > 0"><span>Low Stock Alerts</span><strong>{{ ov.lowStockItems.length }}</strong><small>At or below minimum threshold</small></div>
+    </div>
+  }
+
+  <div class="tabs-bar" role="tablist">
+    <button class="tab-btn" [class.active]="tab === 'overview'" type="button" (click)="tab = 'overview'">Current Stock Overview</button>
+    <button class="tab-btn" [class.active]="tab === 'register'" type="button" (click)="tab = 'register'">Egg Stock Register</button>
+    <button class="tab-btn" [class.active]="tab === 'movements'" type="button" (click)="tab = 'movements'">Movement History</button>
+    <button class="tab-btn" [class.active]="tab === 'adjust'" type="button" (click)="tab = 'adjust'">Stock Adjustment / Damage</button>
+  </div>
+
+  @if (tab === 'overview' && overview; as ov) {
+    @if (ov.lowStockItems.length) {
+      <div class="panel">
+        <div class="panel-head"><h2>Minimum Stock Alerts</h2><span class="badge red">{{ ov.lowStockItems.length }} item(s) low</span></div>
+        <div class="table-scroll">
+          <table class="data-table">
+            <thead><tr><th>Category</th><th>Item</th><th class="num">Current Stock</th><th class="num">Min Alert Level</th></tr></thead>
+            <tbody>
+              @for (item of ov.lowStockItems; track item.itemId) {
+                <tr>
+                  <td><span class="badge red">{{ item.category }}</span></td>
+                  <td><strong>{{ item.name }}</strong></td>
+                  <td class="num"><strong>{{ item.closingStock | number:'1.0-3' }} {{ item.unit }}</strong></td>
+                  <td class="num">{{ item.minStockAlert | number:'1.0-3' }} {{ item.unit }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </div>
+    }
+
+    <div class="panel">
+      <div class="panel-head"><h2>Feed, Medicines &amp; Farm Materials Inventory</h2></div>
+      @if (!ov.itemInventory.length) {
+        <div class="empty-state">No feed, medicine, or material items configured yet.</div>
+      } @else {
+        <div class="table-scroll">
+          <table class="data-table">
+            <thead><tr><th>Category</th><th>Item</th><th>Unit</th><th class="num">Opening</th><th class="num">Purchase In</th><th class="num">Consumed</th><th class="num">Adj. Net</th><th class="num">Closing Stock</th><th>Status</th></tr></thead>
+            <tbody>
+              @for (item of ov.itemInventory; track item.itemId) {
+                <tr>
+                  <td><span class="badge blue">{{ item.category }}</span></td>
+                  <td><strong>{{ item.name }}</strong></td>
+                  <td>{{ item.unit }}</td>
+                  <td class="num">{{ item.openingStock | number:'1.0-3' }}</td>
+                  <td class="num">{{ item.purchaseIn | number:'1.0-3' }}</td>
+                  <td class="num">{{ item.consumed | number:'1.0-3' }}</td>
+                  <td class="num">{{ item.adjustmentNet | number:'1.0-3' }}</td>
+                  <td class="num"><strong>{{ item.closingStock | number:'1.0-3' }}</strong></td>
+                  <td><span class="badge" [class.red]="item.lowStock" [class.green]="!item.lowStock">{{ item.lowStock ? 'Low Stock' : 'OK' }}</span></td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    </div>
+
+    <div class="panel">
+      <div class="panel-head"><h2>Egg Inventory (Godown &amp; Grade-wise)</h2></div>
+      @if (!ov.eggStock.length) {
+        <div class="empty-state">No eggs in stock.</div>
+      } @else {
+        <div class="table-scroll">
+          <table class="data-table">
+            <thead><tr><th>Godown</th><th>Grade</th><th>Category</th><th class="num">Closing Eggs</th></tr></thead>
+            <tbody>
+              @for (s of ov.eggStock; track s.id) {
+                <tr>
+                  <td><strong>{{ s.godownName }}</strong></td>
+                  <td>{{ s.eggGradeName }}</td>
+                  <td><span class="badge" [class.amber]="s.isDamage" [class.green]="!s.isDamage">{{ s.isDamage ? 'Cracked / Damaged' : 'Saleable / Pool' }}</span></td>
+                  <td class="num"><strong>{{ s.qty | number }}</strong></td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    </div>
+  }
+
+  @if (tab === 'register') {
+    <div class="panel">
+      <div class="panel-head"><h2>Egg Stock Register (Opening + Production + Stock In − Sales − Damage − Stock Out = Closing)</h2></div>
+      <div class="panel-body">
+        <div class="form-grid">
+          <div class="field"><label>From Date</label><input type="date" [(ngModel)]="registerFilter.fromDate"></div>
+          <div class="field"><label>To Date</label><input type="date" [(ngModel)]="registerFilter.toDate"></div>
+          <div class="field">
+            <label>Godown</label>
+            <select [(ngModel)]="registerFilter.godownId">
+              <option [ngValue]="null">All Godowns</option>
+              @for (g of godowns; track g.id) { <option [ngValue]="g.id">{{ g.name }}</option> }
+            </select>
+          </div>
+          <div class="field">
+            <label>Egg Grade</label>
+            <select [(ngModel)]="registerFilter.gradeId">
+              <option [ngValue]="null">All Grades</option>
+              @for (gr of grades; track gr.id) { <option [ngValue]="gr.id">{{ gr.name }}</option> }
+            </select>
+          </div>
+        </div>
+        <div class="form-actions">
+          <button class="button button-primary" type="button" (click)="loadRegister()">Apply Filters</button>
+        </div>
+      </div>
+      @if (!registerRows.length) {
+        <div class="empty-state">No egg stock movements match the selected filters.</div>
+      } @else {
+        <div class="table-scroll">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Godown</th><th>Grade</th><th class="num">Opening</th><th class="num">Production</th><th class="num">Stock In</th><th class="num">Sales</th><th class="num">Damage</th><th class="num">Stock Out</th><th class="num">Closing</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (r of registerRows; track r.godownId + '-' + r.eggGradeId) {
+                <tr>
+                  <td><strong>{{ r.godownName }}</strong></td>
+                  <td>{{ r.eggGradeName }}</td>
+                  <td class="num">{{ r.openingStock | number }}</td>
+                  <td class="num">{{ r.production | number }}</td>
+                  <td class="num">{{ r.stockIn | number }}</td>
+                  <td class="num">{{ r.sales | number }}</td>
+                  <td class="num">{{ r.damage | number }}</td>
+                  <td class="num">{{ r.stockOut | number }}</td>
+                  <td class="num"><strong>{{ r.closingStock | number }}</strong></td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    </div>
+  }
+
+  @if (tab === 'movements') {
+    <div class="panel">
+      <div class="panel-head"><h2>Complete Stock Movement History</h2></div>
+      <div class="panel-body">
+        <div class="form-grid">
+          <div class="field"><label>From Date</label><input type="date" [(ngModel)]="movementFilter.fromDate"></div>
+          <div class="field"><label>To Date</label><input type="date" [(ngModel)]="movementFilter.toDate"></div>
+          <div class="field">
+            <label>Category</label>
+            <select [(ngModel)]="movementFilter.itemType">
+              <option value="">All Categories</option>
+              <option value="EGG">Eggs</option>
+              <option value="FEED">Feed</option>
+              <option value="MEDICINE">Medicines</option>
+              <option value="MATERIAL">Materials</option>
+              <option value="BIRD">Live Birds</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-actions">
+          <button class="button button-primary" type="button" (click)="loadMovements()">Filter History</button>
+        </div>
+      </div>
+      @if (!movements.length) {
+        <div class="empty-state">No stock movements recorded yet.</div>
+      } @else {
+        <div class="table-scroll">
+          <table class="data-table">
+            <thead><tr><th>Date</th><th>Category</th><th>Item / Grade</th><th>Location</th><th>Movement</th><th class="num">In</th><th class="num">Out</th><th>Notes</th></tr></thead>
+            <tbody>
+              @for (m of movements; track m.id) {
+                <tr>
+                  <td>{{ m.movementDate }}</td>
+                  <td><span class="badge blue">{{ m.itemType }}</span></td>
+                  <td><strong>{{ m.itemLabel }}</strong></td>
+                  <td>{{ m.locationLabel }}</td>
+                  <td><span class="badge muted">{{ m.movementType }}</span></td>
+                  <td class="num">{{ m.qtyIn | number:'1.0-3' }}</td>
+                  <td class="num">{{ m.qtyOut | number:'1.0-3' }}</td>
+                  <td>{{ m.notes || '—' }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    </div>
+  }
+
+  @if (tab === 'adjust') {
+    <div class="panel">
+      <div class="panel-head"><h2>Record Damage Write-off or Stock Adjustment</h2></div>
+      <div class="panel-body">
+        <div class="form-grid">
+          <div class="field"><label>Date *</label><input type="date" [(ngModel)]="adjForm.movementDate"></div>
+          <div class="field">
+            <label>Category *</label>
+            <select [(ngModel)]="adjForm.itemType" (ngModelChange)="onAdjustmentTypeChange()">
+              <option value="EGG">Eggs</option>
+              <option value="FEED">Feed</option>
+              <option value="MEDICINE">Medicine</option>
+              <option value="MATERIAL">Material</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>Action *</label>
+            <select [(ngModel)]="adjForm.movementType">
+              <option value="DAMAGE">Damage / Spoilage Write-off (-)</option>
+              <option value="ADJUSTMENT_OUT">Stock Adjustment Out (-)</option>
+              <option value="ADJUSTMENT_IN">Stock Adjustment In (+)</option>
+            </select>
+          </div>
+          @if (adjForm.itemType === 'EGG') {
+            <div class="field">
+              <label>Godown *</label>
+              <select [(ngModel)]="adjForm.godownId">
+                @for (g of godowns; track g.id) { <option [ngValue]="g.id">{{ g.name }}</option> }
+              </select>
+            </div>
+            <div class="field">
+              <label>Egg Grade *</label>
+              <select [(ngModel)]="adjForm.eggGradeId">
+                @for (gr of grades; track gr.id) { <option [ngValue]="gr.id">{{ gr.name }}</option> }
+              </select>
+            </div>
+          } @else {
+            <div class="field">
+              <label>Item *</label>
+              <select [(ngModel)]="adjForm.itemId">
+                @for (it of filteredItemsForAdjustment; track it.id) {
+                  <option [ngValue]="it.id">{{ it.name }} ({{ it.currentStock | number:'1.0-3' }} {{ it.unit }})</option>
+                }
+              </select>
+            </div>
+          }
+          <div class="field"><label>Quantity *</label><input type="number" step="0.001" min="0.001" [(ngModel)]="adjForm.qty"></div>
+          <div class="field wide"><label>Reason / Notes</label><input [(ngModel)]="adjForm.notes" placeholder="e.g. Breakage during handling / physical audit"></div>
+        </div>
+        <div class="form-actions">
+          <button class="button button-primary" type="button" (click)="saveAdjustment()" [disabled]="saving">Save Stock Adjustment</button>
+        </div>
+      </div>
+    </div>
+  }
+</section>
