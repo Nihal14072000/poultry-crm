@@ -1,0 +1,201 @@
+<section class="layer-page">
+  <div class="page-heading">
+    <div>
+      <div class="eyebrow">Layer Farm ERP <span>/</span> Bird Management</div>
+      <h1>Bird Batches &amp; Shed Allocation</h1>
+      <p>Track flocks, inward placements, shed-wise bird distribution, daily mortality, and shed transfers.</p>
+    </div>
+    <div class="heading-actions">
+      <button class="button button-secondary" type="button" (click)="loadAll()" [disabled]="loading">↻ Refresh</button>
+      <button class="button button-secondary" type="button" (click)="openMovement('TRANSFER')" [disabled]="!batches.length">⇄ Shed Transfer</button>
+      <button class="button button-secondary" type="button" (click)="openMovement('MORTALITY')" [disabled]="!batches.length">Record Mortality</button>
+      <button class="button button-primary" type="button" (click)="openCreateBatch()" [disabled]="!sheds.length">＋ New Bird Batch</button>
+    </div>
+  </div>
+
+  <div class="kpi-grid">
+    <div class="kpi-card"><span>Total Live Birds</span><strong>{{ totalLiveBirds | number }}</strong><small>Across all batches</small></div>
+    <div class="kpi-card"><span>Active Batches</span><strong>{{ batches.length }}</strong><small>Placed flocks</small></div>
+    <div class="kpi-card"><span>Total Shed Capacity</span><strong>{{ totalShedCapacity | number }}</strong><small>{{ sheds.length }} sheds configured</small></div>
+  </div>
+
+  @if (!sheds.length) {
+    <div class="panel"><div class="panel-body">Add sheds in <strong>Farm Masters</strong> first before placing bird batches.</div></div>
+  }
+
+  <div class="panel">
+    <div class="panel-head"><h2>Shed-wise Bird Allocation</h2></div>
+    @if (!allocations.length) {
+      <div class="empty-state">No live birds currently allocated to sheds. Click <strong>New Bird Batch</strong> to place your first flock.</div>
+    } @else {
+      <div class="table-scroll">
+        <table class="data-table">
+          <thead><tr><th>Batch Code</th><th>Breed</th><th>Shed</th><th class="num">Live Birds</th><th class="num">Quick Actions</th></tr></thead>
+          <tbody>
+            @for (a of allocations; track a.id) {
+              <tr>
+                <td><strong>{{ a.batchCode }}</strong></td>
+                <td>{{ a.breed || '—' }}</td>
+                <td>{{ a.shedName }} ({{ a.shedCode }})</td>
+                <td class="num"><strong>{{ a.liveQty | number }}</strong></td>
+                <td class="row-actions">
+                  <button class="link-btn" type="button" (click)="openMovement('INWARD', a)">+ Inward</button>
+                  <button class="link-btn" type="button" (click)="openMovement('TRANSFER', a)">Transfer</button>
+                  <button class="link-btn danger" type="button" (click)="openMovement('MORTALITY', a)">Mortality</button>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  </div>
+
+  <div class="panel">
+    <div class="panel-head"><h2>Bird Batches</h2></div>
+    @if (!batches.length) {
+      <div class="empty-state">No bird batches placed yet.</div>
+    } @else {
+      <div class="table-scroll">
+        <table class="data-table">
+          <thead><tr><th>Batch Code</th><th>Breed</th><th>Placement Date</th><th class="num">Initial Qty</th><th class="num">Current Live Qty</th><th>Status</th><th>Notes</th></tr></thead>
+          <tbody>
+            @for (b of batches; track b.id) {
+              <tr>
+                <td><strong>{{ b.batchCode }}</strong></td>
+                <td>{{ b.breed || '—' }}</td>
+                <td>{{ b.placementDate }}</td>
+                <td class="num">{{ b.initialQty | number }}</td>
+                <td class="num"><strong>{{ b.currentQty | number }}</strong></td>
+                <td><span class="badge green">{{ b.status }}</span></td>
+                <td>{{ b.notes || '—' }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  </div>
+
+  <div class="panel">
+    <div class="panel-head">
+      <h2>Batch-wise Bird History</h2>
+      <select [(ngModel)]="historyBatchFilter" aria-label="Filter history by batch">
+        <option value="">All Batches</option>
+        @for (b of batches; track b.id) {
+          <option [value]="'' + b.id">{{ b.batchCode }}</option>
+        }
+      </select>
+    </div>
+    @if (!filteredMovements.length) {
+      <div class="empty-state">No bird movements recorded yet.</div>
+    } @else {
+      <div class="table-scroll">
+        <table class="data-table">
+          <thead><tr><th>Date</th><th>Batch</th><th>Activity</th><th>From Shed</th><th>To Shed</th><th class="num">Qty</th><th>Notes</th></tr></thead>
+          <tbody>
+            @for (m of filteredMovements; track m.id) {
+              <tr>
+                <td>{{ m.movementDate }}</td>
+                <td><strong>{{ m.batchCode }}</strong></td>
+                <td>
+                  <span class="badge" [class.green]="m.movementType === 'INWARD'" [class.red]="m.movementType === 'MORTALITY'" [class.blue]="m.movementType === 'TRANSFER'">{{ m.movementType }}</span>
+                </td>
+                <td>{{ m.fromShedName || '—' }}</td>
+                <td>{{ m.toShedName || '—' }}</td>
+                <td class="num"><strong>{{ m.qty | number }}</strong></td>
+                <td>{{ m.notes || '—' }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  </div>
+
+  @if (showBatchModal) {
+    <div class="dialog-backdrop" (click)="showBatchModal = false">
+      <section class="dialog-box" role="dialog" aria-modal="true" aria-label="Create bird batch" (click)="$event.stopPropagation()">
+        <div class="dialog-head">
+          <h3>Place New Bird Batch</h3>
+          <button type="button" class="dialog-close" (click)="showBatchModal = false">×</button>
+        </div>
+        <div class="dialog-body">
+          <div class="form-grid">
+            <div class="field"><label>Batch Code *</label><input [(ngModel)]="batchForm.batchCode" placeholder="e.g. LYR-2026-01"></div>
+            <div class="field"><label>Breed / Strain</label><input [(ngModel)]="batchForm.breed" placeholder="e.g. BV-300 Layer"></div>
+            <div class="field">
+              <label>Initial Shed *</label>
+              <select [(ngModel)]="batchForm.shedId">
+                @for (s of sheds; track s.id) { <option [ngValue]="s.id">{{ s.name }} ({{ s.code }})</option> }
+              </select>
+            </div>
+            <div class="field"><label>Placement Date *</label><input type="date" [(ngModel)]="batchForm.placementDate"></div>
+            <div class="field"><label>Initial Bird Qty *</label><input type="number" min="1" [(ngModel)]="batchForm.initialQty"></div>
+            <div class="field wide"><label>Notes</label><input [(ngModel)]="batchForm.notes" placeholder="Optional flock notes"></div>
+          </div>
+          <div class="form-actions">
+            <button class="button button-secondary" type="button" (click)="showBatchModal = false">Cancel</button>
+            <button class="button button-primary" type="button" (click)="createBatch()" [disabled]="saving">{{ saving ? 'Saving…' : 'Create Batch' }}</button>
+          </div>
+        </div>
+      </section>
+    </div>
+  }
+
+  @if (showMovementModal) {
+    <div class="dialog-backdrop" (click)="showMovementModal = false">
+      <section class="dialog-box" role="dialog" aria-modal="true" aria-label="Record bird movement" (click)="$event.stopPropagation()">
+        <div class="dialog-head">
+          <h3>
+            @if (movementForm.movementType === 'INWARD') { Record Bird Inward }
+            @else if (movementForm.movementType === 'MORTALITY') { Record Bird Mortality }
+            @else { Transfer Birds Between Sheds }
+          </h3>
+          <button type="button" class="dialog-close" (click)="showMovementModal = false">×</button>
+        </div>
+        <div class="dialog-body">
+          <div class="form-grid">
+            <div class="field">
+              <label>Activity Type *</label>
+              <select [(ngModel)]="movementForm.movementType">
+                <option value="MORTALITY">Daily Mortality</option>
+                <option value="TRANSFER">Shed Transfer</option>
+                <option value="INWARD">Inward Birds</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>Batch *</label>
+              <select [(ngModel)]="movementForm.batchId">
+                @for (b of batches; track b.id) { <option [ngValue]="b.id">{{ b.batchCode }} ({{ b.currentQty | number }} live)</option> }
+              </select>
+            </div>
+            @if (movementForm.movementType !== 'INWARD') {
+              <div class="field">
+                <label>{{ movementForm.movementType === 'TRANSFER' ? 'From Shed *' : 'Shed *' }}</label>
+                <select [(ngModel)]="movementForm.fromShedId">
+                  @for (s of sheds; track s.id) { <option [ngValue]="s.id">{{ s.name }}</option> }
+                </select>
+              </div>
+            }
+            @if (movementForm.movementType !== 'MORTALITY') {
+              <div class="field">
+                <label>{{ movementForm.movementType === 'TRANSFER' ? 'To Shed *' : 'Target Shed *' }}</label>
+                <select [(ngModel)]="movementForm.toShedId">
+                  @for (s of sheds; track s.id) { <option [ngValue]="s.id">{{ s.name }}</option> }
+                </select>
+              </div>
+            }
+            <div class="field"><label>Date *</label><input type="date" [(ngModel)]="movementForm.movementDate"></div>
+            <div class="field"><label>Quantity *</label><input type="number" min="1" [(ngModel)]="movementForm.qty"></div>
+            <div class="field wide"><label>Notes / Reason</label><input [(ngModel)]="movementForm.notes" placeholder="Optional remarks"></div>
+          </div>
+          <div class="form-actions">
+            <button class="button button-secondary" type="button" (click)="showMovementModal = false">Cancel</button>
+            <button class="button button-primary" type="button" (click)="saveMovement()" [disabled]="saving">{{ saving ? 'Saving…' : 'Save Entry' }}</button>
+          </div>
+        </div>
+      </section>
+    </div>
+  }
+</section>

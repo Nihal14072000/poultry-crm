@@ -9,10 +9,14 @@ import {
   roleVisibility
 } from '../config/screen-visibility.config';
 import { SessionAuthService } from './session-auth.service';
+import { TenantConfigService } from './tenant-config.service';
 
 @Injectable({ providedIn: 'root' })
 export class RolePermissionService {
-  constructor(private readonly auth: SessionAuthService) { }
+  constructor(
+    private readonly auth: SessionAuthService,
+    private readonly tenantConfig: TenantConfigService
+  ) { }
 
   can(resource: string, action: PermissionAction = 'read'): boolean {
     const user = this.auth.currentUser;
@@ -36,11 +40,25 @@ export class RolePermissionService {
   getDefaultRoute(): string {
     const user = this.auth.currentUser;
     if (!user) return '/access-denied';
+    const logisticsEnabled = this.tenantConfig.isFeatureEnabled('logistics_trips_enabled');
+    const isLogisticsRoute = (path: string) =>
+      path === '/people-logistics/overview' ||
+      path.startsWith('/people-logistics/trips') ||
+      path.startsWith('/people-logistics/deliveries') ||
+      path.startsWith('/people-logistics/vehicles') ||
+      path === '/finance/trip-summary';
+    if (!logisticsEnabled && this.tenantConfig.isFeatureEnabled('layer_farm_erp_enabled') && this.canAccessRoute('layer-erp')) {
+      return '/layer/dashboard';
+    }
     if (Array.isArray(user.resources)) {
       return Object.entries(navigationScreenResources)
-        .find(([, resource]) => this.canAccessRoute(resource))?.[0] ?? '/access-denied';
+        .find(([path, resource]) => (logisticsEnabled || !isLogisticsRoute(path)) && this.canAccessRoute(resource))?.[0] ?? '/access-denied';
     }
     const route = getDefaultRouteForRole(user.role);
+    if (!logisticsEnabled && isLogisticsRoute(route)) {
+      return Object.entries(navigationScreenResources)
+        .find(([path, resource]) => !isLogisticsRoute(path) && this.canAccessRoute(resource))?.[0] ?? '/access-denied';
+    }
     const resource = navigationScreenResources[route];
     return resource && this.canAccessRoute(resource) ? route : '/access-denied';
   }

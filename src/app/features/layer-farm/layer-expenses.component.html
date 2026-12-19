@@ -1,0 +1,84 @@
+<section class="layer-page">
+  <div class="page-heading">
+    <div>
+      <div class="eyebrow">Layer Farm ERP <span>/</span> Expense Management</div>
+      <h1>Farm Expenses</h1>
+      <p>Record shed maintenance, labour, electricity, transport, and misc expenses with automatic double-entry ledger posting.</p>
+    </div>
+    <div class="heading-actions">
+      <span class="badge blue" style="padding:8px 12px;font-size:11px;">Total Posted: ₹{{ postedTotal | number:'1.2-2' }}</span>
+      <button class="button button-secondary" type="button" (click)="loadAll()" [disabled]="loading">↻ Refresh</button>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="panel-head"><h2>Record Farm Expense</h2></div>
+    <div class="panel-body">
+      <div class="form-grid">
+        <div class="field"><label>Date *</label><input type="date" [(ngModel)]="form.expenseDate"></div>
+        <div class="field">
+          <label>Expense Category *</label>
+          <select [(ngModel)]="form.category">
+            @for (cat of categories; track cat) { <option [value]="cat">{{ cat }}</option> }
+          </select>
+        </div>
+        <div class="field"><label>Amount (₹) *</label><input type="number" step="0.01" min="0.01" [(ngModel)]="form.amount"></div>
+        <div class="field">
+          <label>Payment Mode *</label>
+          <select [(ngModel)]="form.paymentMode">
+            <option value="CASH">Cash</option>
+            <option value="BANK">Bank / UPI</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>Paid From (Cash / Bank Account) *</label>
+          <select [(ngModel)]="form.cashBankLedgerId">
+            @for (l of cashBankLedgers; track l.id) { <option [ngValue]="l.id">{{ l.name }}</option> }
+          </select>
+        </div>
+        <div class="field">
+          <label>Post To Expense Ledger *</label>
+          <select [(ngModel)]="form.expenseLedgerId">
+            @for (l of expenseLedgers; track l.id) { <option [ngValue]="l.id">{{ l.name }}</option> }
+          </select>
+        </div>
+        <div class="field"><label>Bill / Receipt Ref</label><input [(ngModel)]="form.attachmentRef" placeholder="Receipt number or ref"></div>
+        <div class="field"><label>Description</label><input [(ngModel)]="form.description" placeholder="Details of expense"></div>
+      </div>
+      <div class="form-actions">
+        <button class="button button-primary" type="button" (click)="saveExpense()" [disabled]="saving || form.amount <= 0">Post Expense</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="panel-head"><h2>Expense Register</h2></div>
+    @if (!expenses.length) {
+      <div class="empty-state">No farm expenses recorded yet.</div>
+    } @else {
+      <div class="table-scroll">
+        <table class="data-table">
+          <thead><tr><th>Date</th><th>Category</th><th>Expense Ledger</th><th>Paid From</th><th>Mode</th><th>Receipt Ref</th><th>Description</th><th class="num">Amount (₹)</th><th>Status</th><th class="num">Actions</th></tr></thead>
+          <tbody>
+            @for (e of expenses; track e.id) {
+              <tr>
+                <td>{{ e.expenseDate }}</td>
+                <td><strong>{{ e.category }}</strong></td>
+                <td>{{ e.expenseLedgerName }}</td>
+                <td>{{ e.cashBankLedgerName }}</td>
+                <td><span class="badge blue">{{ e.paymentMode }}</span></td>
+                <td>{{ e.attachmentRef || '—' }}</td>
+                <td>{{ e.description || '—' }}</td>
+                <td class="num"><strong>₹{{ e.amount | number:'1.2-2' }}</strong></td>
+                <td><span class="badge" [class.green]="e.status === 'POSTED'" [class.amber]="e.status !== 'POSTED'">{{ e.status }}</span></td>
+                <td class="row-actions">
+                  @if (e.status === 'POSTED') { <button class="link-btn danger" type="button" (click)="cancelExpense(e)">Cancel &amp; Reverse</button> }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  </div>
+</section>

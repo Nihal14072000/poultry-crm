@@ -1,0 +1,138 @@
+<section class="layer-page">
+  <div class="page-heading">
+    <div>
+      <div class="eyebrow">Layer Farm ERP <span>/</span> Reports &amp; Governance</div>
+      <h1>Reports, Exports &amp; Audit Trail</h1>
+      <p>Generate date-wise, monthly, and yearly Farm, Inventory, and Financial reports with PDF &amp; Excel (.xlsx) export.</p>
+    </div>
+    <div class="heading-actions">
+      <button class="tab-btn" [class.active]="tab === 'reports'" type="button" (click)="tab = 'reports'">Reports Center (27)</button>
+      <button class="tab-btn" [class.active]="tab === 'audit'" type="button" (click)="tab = 'audit'; refreshAudit()">Audit Trail</button>
+    </div>
+  </div>
+
+  @if (tab === 'reports') {
+    <div class="panel">
+      <div class="panel-head">
+        <h2>Report Filters &amp; Export</h2>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button class="button button-secondary" type="button" (click)="selectMonthPreset()">This Month</button>
+          <button class="button button-secondary" type="button" (click)="selectYearPreset()">This FY</button>
+          <button class="button button-secondary" type="button" (click)="exportReport('xlsx')" [disabled]="exporting || loading">Export Excel (.xlsx)</button>
+          <button class="button button-primary" type="button" (click)="exportReport('pdf')" [disabled]="exporting || loading">Export PDF</button>
+        </div>
+      </div>
+      <div class="panel-body">
+        <div class="form-grid">
+          <div class="field wide">
+            <label>Select Report *</label>
+            <select [(ngModel)]="selectedKey" (ngModelChange)="loadReport()">
+              <optgroup label="Farm Reports">
+                @for (r of farmReports; track r.key) { <option [value]="r.key">{{ r.label }}</option> }
+              </optgroup>
+              <optgroup label="Inventory Reports">
+                @for (r of inventoryReports; track r.key) { <option [value]="r.key">{{ r.label }}</option> }
+              </optgroup>
+              <optgroup label="Financial &amp; Accounting Reports">
+                @for (r of financialReports; track r.key) { <option [value]="r.key">{{ r.label }}</option> }
+              </optgroup>
+            </select>
+          </div>
+          <div class="field"><label>From Date</label><input type="date" [(ngModel)]="fromDate"></div>
+          <div class="field"><label>To Date</label><input type="date" [(ngModel)]="toDate"></div>
+          @if (selectedKey === 'ledger-report') {
+            <div class="field">
+              <label>Ledger Account</label>
+              <select [(ngModel)]="ledgerId">
+                @for (l of ledgers; track l.id) { <option [ngValue]="l.id">{{ l.name }} [{{ l.groupName }}]</option> }
+              </select>
+            </div>
+          }
+          @if (selectedKey === 'egg-stock-register') {
+            <div class="field">
+              <label>Godown</label>
+              <select [(ngModel)]="godownId">
+                <option [ngValue]="null">All Godowns</option>
+                @for (g of godowns; track g.id) { <option [ngValue]="g.id">{{ g.name }}</option> }
+              </select>
+            </div>
+            <div class="field">
+              <label>Egg Grade</label>
+              <select [(ngModel)]="gradeId">
+                <option [ngValue]="null">All Grades</option>
+                @for (gr of grades; track gr.id) { <option [ngValue]="gr.id">{{ gr.name }}</option> }
+              </select>
+            </div>
+          }
+        </div>
+        <div class="form-actions">
+          <button class="button button-primary" type="button" (click)="loadReport()" [disabled]="loading">{{ loading ? 'Running…' : 'Run Report' }}</button>
+        </div>
+      </div>
+    </div>
+
+    @if (activeReport; as rep) {
+      <div class="panel">
+        <div class="panel-head">
+          <h2>{{ rep.title }}</h2>
+          <span class="badge blue">{{ rep.subtitle }} · {{ rep.rows.length }} row(s)</span>
+        </div>
+        @if (!rep.rows.length) {
+          <div class="empty-state">No transactions found for the selected report &amp; date range.</div>
+        } @else {
+          <div class="table-scroll">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  @for (col of rep.columns; track $index) { <th>{{ col }}</th> }
+                </tr>
+              </thead>
+              <tbody>
+                @for (row of rep.rows; track $index) {
+                  <tr>
+                    @for (cell of row; track $index) { <td>{{ cell }}</td> }
+                  </tr>
+                }
+                @if (rep.totalsRow.length) {
+                  <tr style="background:#eef2ed;font-weight:700;">
+                    @for (cell of rep.totalsRow; track $index) { <td><strong>{{ cell }}</strong></td> }
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+      </div>
+    }
+  }
+
+  @if (tab === 'audit') {
+    <div class="panel">
+      <div class="panel-head">
+        <h2>Financial &amp; Inventory Audit Trail</h2>
+        <button class="button button-secondary" type="button" (click)="refreshAudit()">↻ Refresh</button>
+      </div>
+      @if (!auditLogs.length) {
+        <div class="empty-state">No audit events logged yet.</div>
+      } @else {
+        <div class="table-scroll">
+          <table class="data-table">
+            <thead><tr><th>Timestamp</th><th>Action</th><th>Entity</th><th>ID</th><th>Summary</th><th>Performed By</th></tr></thead>
+            <tbody>
+              @for (log of auditLogs; track log.id) {
+                <tr>
+                  <td>{{ log.createdAt | date:'medium' }}</td>
+                  <td><span class="badge" [class.green]="log.action === 'CREATE'" [class.amber]="log.action !== 'CREATE'">{{ log.action }}</span></td>
+                  <td>{{ log.entityType }}</td>
+                  <td>{{ log.entityId || '—' }}</td>
+                  <td><strong>{{ log.summary }}</strong></td>
+                  <td>{{ log.performedBy || '—' }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    </div>
+  }
+</section>

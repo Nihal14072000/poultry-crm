@@ -6,7 +6,7 @@ export const screenResources = [
   'stock-ledger', 'suppliers', 'vendor-destinations', 'order-types', 'procurement', 'customers', 'quotations', 'orders', 'sales', 'dispatch',
   'leads', 'opportunities', 'follow-ups', 'complaints', 'employees', 'fleet', 'vehicles', 'vehicle-assignments', 'trips', 'finance', 'receivables',
   'payables', 'payments', 'expenses', 'profitability', 'reports', 'analytics', 'notifications',
-  'organization', 'users-roles', 'documents', 'audit', 'administration' , 'deliveries', 'tenants'
+  'organization', 'users-roles', 'documents', 'audit', 'administration' , 'deliveries', 'tenants', 'layer-erp'
 ] as const;
 
 type ScreenResource = typeof screenResources[number];
@@ -19,7 +19,7 @@ interface RoleVisibility {
 
 export const enabledFeatures = [
   'dashboard', 'employees', 'fleet', 'vehicles', 'trips', 'finance',
-  'payments', 'expenses', 'deliveries'
+  'payments', 'expenses', 'deliveries', 'layer-erp'
 ] as const;
 
 const allScreens: readonly ScreenResource[] = enabledFeatures;
@@ -207,6 +207,17 @@ export function resolveAccountRole(role: string): string {
 
 export const navigationScreenResources: Record<string, ScreenResource> = {
   '/tenants': 'tenants',
+  '/layer/dashboard': 'layer-erp',
+  '/layer/daily-operations': 'layer-erp',
+  '/layer/birds': 'layer-erp',
+  '/layer/egg-grading': 'layer-erp',
+  '/layer/inventory': 'layer-erp',
+  '/layer/purchases': 'layer-erp',
+  '/layer/sales': 'layer-erp',
+  '/layer/expenses': 'layer-erp',
+  '/layer/accounting': 'layer-erp',
+  '/layer/reports': 'layer-erp',
+  '/layer/masters': 'layer-erp',
   '/people-logistics/overview': 'dashboard',
   '/roles': 'users-roles',
   '/farm-operations/farms': 'farms',

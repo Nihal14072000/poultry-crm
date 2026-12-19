@@ -6,6 +6,7 @@ import { ToastContainerComponent } from './common/components/toast-container/toa
 import { navigationScreenResources } from './common/config/screen-visibility.config';
 import { RolePermissionService } from './common/services/role-permission.service';
 import { SessionAuthService } from './common/services/session-auth.service';
+import { TenantConfigService } from './common/services/tenant-config.service';
 
 @Component({
   selector: 'app-root',
@@ -20,11 +21,12 @@ export class AppComponent {
   constructor(
     readonly auth: SessionAuthService,
     private readonly rolePermissions: RolePermissionService,
+    private readonly tenantConfig: TenantConfigService,
     private readonly router: Router
   ) {}
 
   readonly expandedGroups: Record<string, boolean> = Object.fromEntries(
-    ['Platform', 'Logistics', 'Entities', 'Farm operations', 'Inventory', 'Customer relations', 'Finance', 'Administration']
+    ['Platform', 'Layer Farm', 'Logistics', 'Entities', 'Farm operations', 'Inventory', 'Customer relations', 'Finance', 'Administration']
       .map((label) => [label, false])
   );
 
@@ -33,6 +35,22 @@ export class AppComponent {
       label: 'Platform',
       links: [
         { label: 'Tenants', path: '/tenants', icon: 'organization' }
+      ]
+    },
+    {
+      label: 'Layer Farm',
+      links: [
+        { label: 'Dashboard & alerts', path: '/layer/dashboard', icon: 'dispatch' },
+        { label: 'Daily operations', path: '/layer/daily-operations', icon: 'daily' },
+        { label: 'Birds & sheds', path: '/layer/birds', icon: 'flock' },
+        { label: 'Egg grading & transfers', path: '/layer/egg-grading', icon: 'layer' },
+        { label: 'Inventory & stock', path: '/layer/inventory', icon: 'inventory' },
+        { label: 'Purchases', path: '/layer/purchases', icon: 'payables' },
+        { label: 'Sales', path: '/layer/sales', icon: 'receivables' },
+        { label: 'Farm expenses', path: '/layer/expenses', icon: 'expenses' },
+        { label: 'Accounting & ledgers', path: '/layer/accounting', icon: 'finance' },
+        { label: 'Reports & audit', path: '/layer/reports', icon: 'ledger' },
+        { label: 'Farm masters', path: '/layer/masters', icon: 'farm' }
       ]
     },
     {
@@ -113,10 +131,21 @@ export class AppComponent {
   }
 
   get visibleNavigation(): typeof this.navigation {
+    const logisticsEnabled = this.tenantConfig.isFeatureEnabled('logistics_trips_enabled');
+    const layerErpEnabled = this.tenantConfig.isFeatureEnabled('layer_farm_erp_enabled');
+    const logisticsPaths = new Set([
+      '/people-logistics/overview',
+      '/people-logistics/trips',
+      '/people-logistics/deliveries',
+      '/people-logistics/vehicles',
+      '/finance/trip-summary'
+    ]);
     return this.navigation
+      .filter((group) => (logisticsEnabled || group.label !== 'Logistics') && (layerErpEnabled || group.label !== 'Layer Farm'))
       .map((group) => ({
         ...group,
         links: group.links.filter((link) =>
+          (logisticsEnabled || !logisticsPaths.has(link.path)) &&
           this.rolePermissions.canAccessRoute(navigationScreenResources[link.path] ?? '')
         )
       }))

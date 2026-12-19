@@ -1,0 +1,179 @@
+<section class="layer-page">
+  <div class="page-heading">
+    <div>
+      <div class="eyebrow">Layer Farm ERP <span>/</span> Egg Inventory</div>
+      <h1>Egg Grading &amp; Godown Transfers</h1>
+      <p>Grade collected eggs into categories without altering total stock, track cracked/damaged separately, and transfer across godowns.</p>
+    </div>
+    <div class="heading-actions">
+      <button class="button button-secondary" type="button" (click)="loadAll()" [disabled]="loading">↻ Refresh</button>
+    </div>
+  </div>
+
+  <div class="kpi-grid">
+    <div class="kpi-card"><span>Total Eggs in Stock</span><strong>{{ totalEggsInStock | number }}</strong><small>All godowns &amp; grades</small></div>
+    <div class="kpi-card"><span>Saleable &amp; Ungraded</span><strong>{{ (totalEggsInStock - damagedEggsInStock) | number }}</strong><small>Available for grading/sale</small></div>
+    <div class="kpi-card" [class.warn]="damagedEggsInStock > 0"><span>Cracked / Damaged</span><strong>{{ damagedEggsInStock | number }}</strong><small>Tracked separately</small></div>
+  </div>
+
+  <div class="tabs-bar" role="tablist">
+    <button class="tab-btn" [class.active]="tab === 'grading'" type="button" (click)="tab = 'grading'">Egg Grading</button>
+    <button class="tab-btn" [class.active]="tab === 'transfer'" type="button" (click)="tab = 'transfer'">Godown Transfers</button>
+    <button class="tab-btn" [class.active]="tab === 'stock'" type="button" (click)="tab = 'stock'">Godown &amp; Grade Stock</button>
+  </div>
+
+  @if (tab === 'grading') {
+    <div class="panel">
+      <div class="panel-head">
+        <h2>Grade Eggs</h2>
+        <span class="badge blue">Available in source pool: {{ availableSourceQty | number }} | Entering: {{ enteredGradingTotal | number }}</span>
+      </div>
+      <div class="panel-body">
+        <div class="form-grid">
+          <div class="field"><label>Grading Date *</label><input type="date" [(ngModel)]="gradingForm.gradingDate"></div>
+          <div class="field">
+            <label>Godown *</label>
+            <select [(ngModel)]="gradingForm.godownId">
+              @for (g of godowns; track g.id) { <option [ngValue]="g.id">{{ g.name }}</option> }
+            </select>
+          </div>
+          <div class="field">
+            <label>Source Pool *</label>
+            <select [(ngModel)]="gradingForm.sourceGradeId">
+              @for (gr of grades; track gr.id) { <option [ngValue]="gr.id">{{ gr.name }}</option> }
+            </select>
+          </div>
+          <div class="field"><label>Notes</label><input [(ngModel)]="gradingForm.notes" placeholder="Optional grading notes"></div>
+        </div>
+
+        <h3 style="font-size:12px;color:#34443a;margin:16px 0 10px;">Split into Grades</h3>
+        <div class="form-grid">
+          @for (g of targetGrades; track g.id) {
+            <div class="field">
+              <label>{{ g.name }} @if (g.isDamage) { <span class="badge amber">Damage</span> }</label>
+              <input type="number" min="0" [(ngModel)]="gradeQtyMap[g.id]" placeholder="0">
+            </div>
+          }
+        </div>
+        <div class="form-actions">
+          <button class="button button-primary" type="button" (click)="saveGrading()" [disabled]="saving || !godowns.length || enteredGradingTotal <= 0">Save Grading ({{ enteredGradingTotal | number }} eggs)</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-head"><h2>Egg Grading History</h2></div>
+      @if (!gradings.length) {
+        <div class="empty-state">No egg grading batches recorded yet.</div>
+      } @else {
+        <div class="table-scroll">
+          <table class="data-table">
+            <thead><tr><th>Date</th><th>Godown</th><th>From</th><th class="num">Total Graded</th><th>Grade Breakdown</th><th>Notes</th><th class="num">Actions</th></tr></thead>
+            <tbody>
+              @for (gr of gradings; track gr.id) {
+                <tr>
+                  <td>{{ gr.gradingDate }}</td>
+                  <td><strong>{{ gr.godownName }}</strong></td>
+                  <td>{{ gr.sourceGradeName }}</td>
+                  <td class="num"><strong>{{ gr.totalGradedQty | number }}</strong></td>
+                  <td>
+                    @for (line of gr.lines; track line.id) {
+                      <span class="badge" [class.amber]="line.isDamage" [class.green]="!line.isDamage" style="margin-right:4px;">{{ line.eggGradeName }}: {{ line.qty | number }}</span>
+                    }
+                  </td>
+                  <td>{{ gr.notes || '—' }}</td>
+                  <td class="row-actions"><button class="link-btn danger" type="button" (click)="reverseGrading(gr.id)">Reverse</button></td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    </div>
+  }
+
+  @if (tab === 'transfer') {
+    <div class="panel">
+      <div class="panel-head"><h2>Transfer Eggs Between Godowns</h2></div>
+      <div class="panel-body">
+        <div class="form-grid">
+          <div class="field"><label>Transfer Date *</label><input type="date" [(ngModel)]="transferForm.transferDate"></div>
+          <div class="field">
+            <label>From Godown *</label>
+            <select [(ngModel)]="transferForm.fromGodownId">
+              @for (g of godowns; track g.id) { <option [ngValue]="g.id">{{ g.name }}</option> }
+            </select>
+          </div>
+          <div class="field">
+            <label>To Godown *</label>
+            <select [(ngModel)]="transferForm.toGodownId">
+              @for (g of godowns; track g.id) { <option [ngValue]="g.id">{{ g.name }}</option> }
+            </select>
+          </div>
+          <div class="field">
+            <label>Egg Grade *</label>
+            <select [(ngModel)]="transferForm.eggGradeId">
+              @for (gr of grades; track gr.id) { <option [ngValue]="gr.id">{{ gr.name }}</option> }
+            </select>
+          </div>
+          <div class="field"><label>Quantity (Eggs) *</label><input type="number" min="1" [(ngModel)]="transferForm.qty"></div>
+          <div class="field"><label>Notes</label><input [(ngModel)]="transferForm.notes" placeholder="Transfer remarks"></div>
+        </div>
+        <div class="form-actions">
+          <button class="button button-primary" type="button" (click)="saveTransfer()" [disabled]="saving || godowns.length < 2">Transfer Stock</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-head"><h2>Godown Transfer History</h2></div>
+      @if (!transfers.length) {
+        <div class="empty-state">No egg transfers between godowns recorded yet.</div>
+      } @else {
+        <div class="table-scroll">
+          <table class="data-table">
+            <thead><tr><th>Date</th><th>From Godown</th><th>To Godown</th><th>Grade</th><th class="num">Qty</th><th>Notes</th><th class="num">Actions</th></tr></thead>
+            <tbody>
+              @for (t of transfers; track t.id) {
+                <tr>
+                  <td>{{ t.transferDate }}</td>
+                  <td>{{ t.fromGodownName }}</td>
+                  <td><strong>{{ t.toGodownName }}</strong></td>
+                  <td>{{ t.eggGradeName }}</td>
+                  <td class="num"><strong>{{ t.qty | number }}</strong></td>
+                  <td>{{ t.notes || '—' }}</td>
+                  <td class="row-actions"><button class="link-btn danger" type="button" (click)="reverseTransfer(t.id)">Reverse</button></td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    </div>
+  }
+
+  @if (tab === 'stock') {
+    <div class="panel">
+      <div class="panel-head"><h2>Live Egg Stock (Godown &amp; Grade-wise)</h2></div>
+      @if (!eggStock.length) {
+        <div class="empty-state">No eggs in stock.</div>
+      } @else {
+        <div class="table-scroll">
+          <table class="data-table">
+            <thead><tr><th>Godown</th><th>Grade</th><th>Category</th><th class="num">Available Eggs</th></tr></thead>
+            <tbody>
+              @for (s of eggStock; track s.id) {
+                <tr>
+                  <td><strong>{{ s.godownName }}</strong></td>
+                  <td>{{ s.eggGradeName }}</td>
+                  <td><span class="badge" [class.amber]="s.isDamage" [class.green]="!s.isDamage">{{ s.isDamage ? 'Cracked / Damaged' : 'Standard' }}</span></td>
+                  <td class="num"><strong>{{ s.qty | number }}</strong></td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    </div>
+  }
+</section>
