@@ -342,7 +342,12 @@ export class TripDeliveriesComponent implements OnInit {
     return this.rolePermissions.can('deliveries', 'update') || this.rolePermissions.can('deliveries', 'transition');
   }
   get canEnterDelivery(): boolean {
-    return this.canModifyDeliveries && ['In transit', 'Delivery in progress'].includes(String(this.trip?.['status'] ?? ''));
+    const status = String(this.trip?.['status'] ?? '');
+    const role = this.auth.currentUser?.role;
+    return this.canModifyDeliveries && (
+      ['In transit', 'Delivery in progress'].includes(status) ||
+      (status === 'Pending reconciliation' && role !== 'Supervisor')
+    );
   }
   get canStartTrip(): boolean {
     return this.rolePermissions.can('deliveries', 'transition') && String(this.trip?.['status'] ?? '') === 'Assigned';
