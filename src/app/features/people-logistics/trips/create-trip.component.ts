@@ -168,12 +168,10 @@ export class CreateTripComponent implements OnInit {
       this.vehicles = options.vehicles.filter((record) =>
         this.rolePermissions.canAccessRecord('vehicles', record)
       );
-      this.drivers = options.drivers.filter((record) =>
-        this.rolePermissions.canAccessRecord('employees', record)
-      );
-      this.labourers = options.labourers.filter((record) =>
-        this.rolePermissions.canAccessRecord('employees', record)
-      );
+      // Show every active Driver and Labour returned by the trip form options.
+      // Do not apply employee business-unit/scope filtering to these dropdowns.
+      this.drivers = options.drivers;
+      this.labourers = options.labourers;
       this.vendors = options.suppliers;
       this.supervisors = options.supervisors;
       this.deliveryVendors = options.deliveryVendors;
