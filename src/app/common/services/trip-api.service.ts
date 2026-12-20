@@ -1223,13 +1223,7 @@ export class TripApiService {
       name: String(employee.name ?? ''),
       address: String(employee.address ?? ''),
       number: String(employee.number ?? ''),
-      status: String(employee.status ?? (employee.isActive ? 'Active' : 'Inactive')),
-      // Preserve employee scope metadata so Create/Edit Trip can apply
-      // the same business-unit visibility checks used by other directories.
-      ...(employee['farm'] !== undefined ? { farm: String(employee['farm'] ?? '') } : {}),
-      ...(employee['businessUnit'] !== undefined ? { businessUnit: String(employee['businessUnit'] ?? '') } : {}),
-      ...(employee['warehouse'] !== undefined ? { warehouse: String(employee['warehouse'] ?? '') } : {}),
-      ...(employee['location'] !== undefined ? { location: String(employee['location'] ?? '') } : {})
+      status: String(employee.status ?? (employee.isActive ? 'Active' : 'Inactive'))
     };
   }
 
