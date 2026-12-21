@@ -1,6 +1,8 @@
-import { Component } from '@angular/core';
+import { ChangeDetectorRef, Component } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { merge } from 'rxjs';
 import { HeaderControlsComponent } from './common/components/header-controls/header-controls.component';
 import { ToastContainerComponent } from './common/components/toast-container/toast-container.component';
 import { navigationScreenResources } from './common/config/screen-visibility.config';
@@ -22,8 +24,15 @@ export class AppComponent {
     readonly auth: SessionAuthService,
     private readonly rolePermissions: RolePermissionService,
     private readonly tenantConfig: TenantConfigService,
-    private readonly router: Router
-  ) {}
+    private readonly router: Router,
+    private readonly cdr: ChangeDetectorRef
+  ) {
+    merge(this.auth.session$, this.tenantConfig.flags$)
+      .pipe(takeUntilDestroyed())
+      .subscribe(() => {
+        this.cdr.markForCheck();
+      });
+  }
 
   readonly expandedGroups: Record<string, boolean> = Object.fromEntries(
     ['Platform', 'Layer Farm', 'Logistics', 'Entities', 'Farm operations', 'Inventory', 'Customer relations', 'Finance', 'Administration']
@@ -127,7 +136,11 @@ export class AppComponent {
 
   get showApplicationShell(): boolean {
     const path = this.router.url.split('?')[0];
-    return !!this.auth.currentUser && path !== '/' && !path.startsWith('/info') && path !== '/platform';
+    return !!this.auth.currentUser && path !== '/' && path !== '/login' && !path.startsWith('/info') && path !== '/platform';
+  }
+
+  get homeRoute(): string {
+    return this.rolePermissions.getDefaultRoute();
   }
 
   get visibleNavigation(): typeof this.navigation {

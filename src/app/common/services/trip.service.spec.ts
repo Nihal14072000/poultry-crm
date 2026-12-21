@@ -605,6 +605,93 @@ describe('TripService', () => {
     expect(tripApi.updateTripStatus).toHaveBeenCalledWith('trip-weight-2', 'Completed');
   });
 
+  it('ignores non-broiler weights when checking weight reconciliation mismatch', async () => {
+    tripApi.getDeliveryData.and.resolveTo({
+      trip: { status: 'In transit', _demoId: 'trip-weight-broiler' },
+      orderTypes: [
+        { id: 1, name: 'Broiler' },
+        { id: 2, name: 'Culls' }
+      ],
+      destinations: [{ vendorDestinationId: 'dest-1' }],
+      deliveries: [{
+        vendorDestinationId: 'dest-1',
+        broiler: 10,
+        culls: 5,
+        broilerWeight: 30,
+        cullsWeight: 2,
+        orderLines: JSON.stringify([
+          { orderTypeId: 1, quantity: 10, weight: 30, rate: 100 },
+          { orderTypeId: 2, quantity: 5, weight: 2, rate: 80 }
+        ])
+      }],
+      supplierPickups: [{ vendorId: 'sup-1', vendorName: 'Supplier 1', broiler: { quantity: 10, rate: 10, total: 150 }, culls: { quantity: 5, rate: 10, total: 50 }, feed: { quantity: 0, rate: 0, total: 0 }, total: 200 }],
+      supplierReceipts: [{
+        vendorId: 'sup-1',
+        broilerQuantity: 10,
+        cullsQuantity: 5,
+        broilerWeight: 30,
+        cullsWeight: 10,
+        orderLines: JSON.stringify([
+          { orderTypeId: 1, quantity: 10, weight: 30, rate: 100 },
+          { orderTypeId: 2, quantity: 5, weight: 10, rate: 80 }
+        ])
+      }],
+      mortalities: [],
+      expenses: [],
+      loadedBroiler: 10,
+      loadedCulls: 5,
+      loadedBirds: 15
+    });
+
+    await expectAsync(service.submitForReconciliation('trip-weight-broiler')).toBeResolvedTo('completed');
+    expect(tripApi.updateTripStatus).toHaveBeenCalledWith('trip-weight-broiler', 'Completed');
+  });
+
+  it('ignores culls mortality weight when reconciling broiler weights', async () => {
+    tripApi.getDeliveryData.and.resolveTo({
+      trip: { status: 'In transit', _demoId: 'trip-weight-cull-mort' },
+      orderTypes: [
+        { id: 1, name: 'Broiler' },
+        { id: 2, name: 'Culls' }
+      ],
+      destinations: [{ vendorDestinationId: 'dest-1' }],
+      deliveries: [{
+        vendorDestinationId: 'dest-1',
+        broiler: 8,
+        culls: 3,
+        broilerWeight: 25.5,
+        cullsWeight: 3,
+        orderLines: JSON.stringify([
+          { orderTypeId: 1, quantity: 8, weight: 25.5, rate: 100 },
+          { orderTypeId: 2, quantity: 3, weight: 3, rate: 80 }
+        ])
+      }],
+      supplierPickups: [{ vendorId: 'sup-1', vendorName: 'Supplier 1', broiler: { quantity: 10, rate: 10, total: 150 }, culls: { quantity: 5, rate: 10, total: 50 }, feed: { quantity: 0, rate: 0, total: 0 }, total: 200 }],
+      supplierReceipts: [{
+        vendorId: 'sup-1',
+        broilerQuantity: 10,
+        cullsQuantity: 5,
+        broilerWeight: 30,
+        cullsWeight: 5,
+        orderLines: JSON.stringify([
+          { orderTypeId: 1, quantity: 10, weight: 30, rate: 100 },
+          { orderTypeId: 2, quantity: 5, weight: 5, rate: 80 }
+        ])
+      }],
+      mortalities: [
+        { quantity: 2, weight: 4.5, remarks: 'Broiler transit loss' },
+        { quantity: 2, weight: 3.5, remarks: 'Culls died in crate' }
+      ],
+      expenses: [],
+      loadedBroiler: 10,
+      loadedCulls: 5,
+      loadedBirds: 15
+    });
+
+    await expectAsync(service.submitForReconciliation('trip-weight-cull-mort')).toBeResolvedTo('completed');
+    expect(tripApi.updateTripStatus).toHaveBeenCalledWith('trip-weight-cull-mort', 'Completed');
+  });
+
   it('updates one mortality record without counting its prior quantity twice', async () => {
     tripApi.getDeliveryData.and.resolveTo({
       trip: { status: 'In transit', _demoId: 'trip-1' },

@@ -166,10 +166,11 @@
               <tfoot>
                 <tr class="table-total-row destination-summary-row" [attr.tabindex]="canExpandDestinationDetails ? 0 : null" [attr.aria-expanded]="canExpandDestinationDetails ? expandedDestinationTotal : null" [attr.aria-label]="canExpandDestinationDetails ? (expandedDestinationTotal ? 'Collapse' : 'Expand') + ' total delivery breakdown' : null" (click)="toggleDestinationTotalDetails()" (keydown.enter)="toggleDestinationTotalDetails()" (keydown.space)="canExpandDestinationDetails && $event.preventDefault(); toggleDestinationTotalDetails()">
                   <td>@if (canExpandDestinationDetails) { <img class="destination-disclosure-icon" [class.expanded]="expandedDestinationTotal" src="assets/icons/actions/arrow-up.svg" alt="" aria-hidden="true"> }</td>
-                  <th scope="row">@if (auth.currentUser?.role === 'Organization Admin') { Avg Rate: {{ averageBroilerSellRate() | currency:'INR':'symbol':'1.2-2' }}/kg } @else { TOTAL }</th>
-                  <td><strong>Actual delivery · {{ totalDelivered() }} Qty / {{ totalActualVendorDeliveryWeight() }} kg</strong></td>
+                  <th scope="row">TOTAL</th>
+                  <th scope="row">@if (auth.currentUser?.role === 'Organization Admin') { Avg Rate: {{ averageBroilerSellRate() | currency:'INR':'symbol':'1.2-2' }}/kg }</th>
+                  <td><strong>Actual delivery · {{ totalDelivered() }} Qty / {{ totalActualVendorDeliveryBroilerWeight() }} kg</strong></td>
                   <td>@if (canViewActualSales) { <strong>Total sales · {{ actualSalesTotal() | currency:'INR':'symbol':'1.2-2' }}</strong> }</td>
-                  <td colspan="3"></td>
+                  <td colspan="2"></td>
                 </tr>
                 @if (expandedDestinationTotal && canExpandDestinationDetails) {
                   <tr class="destination-details-row">
@@ -184,7 +185,7 @@
                             @for (line of totalDestinationActualLines(); track line.orderTypeId) {
                               <span>{{ line.name }}</span><span>{{ line.quantity }}</span><span>@if (!usesQuantityAsWeight(line.name)) { {{ line.weight | number:'1.2-2' }} kg }</span>@if (canViewActualSales) { <span>{{ line.total | currency:'INR':'symbol':'1.2-2' }}</span> }
                             }
-                            <strong class="destination-line-total">TOTAL</strong><strong>{{ totalDelivered() }}</strong><strong>{{ totalActualVendorDeliveryWeight() | number:'1.2-2' }} kg</strong>@if (canViewActualSales) { <strong>{{ actualSalesTotal() | currency:'INR':'symbol':'1.2-2' }}</strong> }
+                            <strong class="destination-line-total">TOTAL</strong><strong>{{ totalDelivered() }}</strong><strong>{{ totalActualVendorDeliveryBroilerWeight() | number:'1.2-2' }} kg</strong>@if (canViewActualSales) { <strong>{{ actualSalesTotal() | currency:'INR':'symbol':'1.2-2' }}</strong> }
                           </div>
                         </div>
                       </div>
@@ -433,8 +434,8 @@
         <p>Supplier pickups: {{ loadedBroiler }} broiler + {{ loadedCulls }} culls = {{ totalLoaded() }} birds loaded.</p>
         <p>Vendor handoffs: {{ deliveredBroilerTotal() }} broiler + {{ deliveredCullsTotal() }} culls = {{ totalDelivered() }} birds delivered.</p>
         <p>Unreconciled = {{ totalLoaded() }} loaded − {{ totalDelivered() }} delivered − {{ totalMortality() }} mortality.</p>
-        <p>Actual supplier pickup weight: {{ totalActualSupplierWeight() | number:'1.2-2' }} kg.</p>
-        <p>Total actual vendor delivery weight: {{ totalActualVendorDeliveryWeight() | number:'1.2-2' }} kg.</p>
+        <p>Actual supplier pickup weight: {{ totalActualSupplierBroilerWeight() | number:'1.2-2' }} kg.</p>
+        <p>Total actual vendor delivery weight: {{ totalActualVendorDeliveryBroilerWeight() | number:'1.2-2' }} kg.</p>
         <p>Total mortality weight: {{ totalMortalityWeight() | number:'1.2-2' }} kg.</p>
         <p>Weight difference: {{ weightReconciliationDifference() | number:'1.2-2' }} kg · Allowed tolerance: {{ weightToleranceKg | number:'1.0-0' }} kg.</p>
         @if (hasReconciliationMismatch || hasWeightReconciliationMismatch || hasPlannedDeliveryExcess || trip['status'] === 'Pending reconciliation') {

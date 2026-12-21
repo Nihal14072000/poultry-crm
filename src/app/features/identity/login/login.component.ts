@@ -1,10 +1,12 @@
 import { CommonModule } from '@angular/common';
-import { Component } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
+import { Component } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
+import { from, switchMap } from 'rxjs';
 import { RolePermissionService } from '../../../common/services/role-permission.service';
 import { SessionAuthService } from '../../../common/services/session-auth.service';
+import { TenantConfigService } from '../../../common/services/tenant-config.service';
 
 @Component({
   selector: 'app-login',
@@ -23,16 +25,20 @@ export class LoginComponent {
     private readonly auth: SessionAuthService,
     private readonly route: ActivatedRoute,
     private readonly router: Router,
-    private readonly rolePermissions: RolePermissionService
+    private readonly rolePermissions: RolePermissionService,
+    private readonly tenantConfig: TenantConfigService
   ) {}
 
   signIn(): void {
     this.error = '';
     this.loading = true;
-    this.auth.signIn(this.username, this.password).subscribe({
+    this.auth.signIn(this.username, this.password).pipe(
+      switchMap(() => from(this.tenantConfig.ensureLoaded(true)))
+    ).subscribe({
       next: () => {
-        const returnUrl = this.route.snapshot.queryParamMap.get('returnUrl') ?? this.rolePermissions.getDefaultRoute();
-        void this.router.navigateByUrl(returnUrl.startsWith('/') ? returnUrl : this.rolePermissions.getDefaultRoute());
+        const defaultRoute = this.rolePermissions.getDefaultRoute();
+        const returnUrl = this.route.snapshot.queryParamMap.get('returnUrl') ?? defaultRoute;
+        void this.router.navigateByUrl(returnUrl.startsWith('/') ? returnUrl : defaultRoute);
       },
       error: (error: unknown) => {
         this.error = error instanceof HttpErrorResponse && error.status === 401

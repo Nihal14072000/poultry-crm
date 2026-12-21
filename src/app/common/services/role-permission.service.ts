@@ -41,23 +41,27 @@ export class RolePermissionService {
     const user = this.auth.currentUser;
     if (!user) return '/access-denied';
     const logisticsEnabled = this.tenantConfig.isFeatureEnabled('logistics_trips_enabled');
+    const layerErpEnabled = this.tenantConfig.isFeatureEnabled('layer_farm_erp_enabled');
     const isLogisticsRoute = (path: string) =>
       path === '/people-logistics/overview' ||
       path.startsWith('/people-logistics/trips') ||
       path.startsWith('/people-logistics/deliveries') ||
       path.startsWith('/people-logistics/vehicles') ||
       path === '/finance/trip-summary';
-    if (!logisticsEnabled && this.tenantConfig.isFeatureEnabled('layer_farm_erp_enabled') && this.canAccessRoute('layer-erp')) {
+    const isAllowedByFlags = (path: string) =>
+      (logisticsEnabled || !isLogisticsRoute(path)) &&
+      (layerErpEnabled || !path.startsWith('/layer/'));
+    if (!logisticsEnabled && layerErpEnabled && this.canAccessRoute('layer-erp')) {
       return '/layer/dashboard';
     }
     if (Array.isArray(user.resources)) {
       return Object.entries(navigationScreenResources)
-        .find(([path, resource]) => (logisticsEnabled || !isLogisticsRoute(path)) && this.canAccessRoute(resource))?.[0] ?? '/access-denied';
+        .find(([path, resource]) => isAllowedByFlags(path) && this.canAccessRoute(resource))?.[0] ?? '/access-denied';
     }
     const route = getDefaultRouteForRole(user.role);
-    if (!logisticsEnabled && isLogisticsRoute(route)) {
+    if (!isAllowedByFlags(route)) {
       return Object.entries(navigationScreenResources)
-        .find(([path, resource]) => !isLogisticsRoute(path) && this.canAccessRoute(resource))?.[0] ?? '/access-denied';
+        .find(([path, resource]) => isAllowedByFlags(path) && this.canAccessRoute(resource))?.[0] ?? '/access-denied';
     }
     const resource = navigationScreenResources[route];
     return resource && this.canAccessRoute(resource) ? route : '/access-denied';

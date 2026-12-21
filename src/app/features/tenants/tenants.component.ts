@@ -3,6 +3,7 @@ import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Component, OnInit } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { environment } from '../../../environments/environment';
+import { TenantConfigService } from '../../common/services/tenant-config.service';
 import { ToastService } from '../../common/services/toast.service';
 
 interface TenantRecord {
@@ -45,7 +46,8 @@ export class TenantsComponent implements OnInit {
 
   constructor(
     private readonly http: HttpClient,
-    private readonly toast: ToastService
+    private readonly toast: ToastService,
+    private readonly tenantConfig: TenantConfigService
   ) {}
 
   ngOnInit(): void {
@@ -221,6 +223,7 @@ export class TenantsComponent implements OnInit {
           ? this.tenantConfigs.map((c) => c.key === key ? { key, enabled } : c)
           : [...this.tenantConfigs, { key, enabled }];
         this.toast.success(`Updated "${key}" to ${enabled ? 'enabled' : 'disabled'}.`);
+        void this.tenantConfig.ensureLoaded(true);
         onDone?.();
       },
       error: (err: HttpErrorResponse) => {

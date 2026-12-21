@@ -4,7 +4,7 @@
   @if (auth.currentUser; as user) {
 <div class="app-shell">
   <aside class="sidebar" id="mobile-navigation" [class.mobile-open]="mobileNavigationOpen">
-    <a class="brand" routerLink="/people-logistics/overview" aria-label="EasyLedger home" (click)="closeNavigation()">
+    <a class="brand" [routerLink]="homeRoute" aria-label="EasyLedger home" (click)="closeNavigation()">
       <span class="brand-mark"><span></span><span></span><span></span></span>
       <span class="brand-name">EasyLedger<span>OPERATIONS</span></span>
     </a>
