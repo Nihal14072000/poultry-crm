@@ -90,6 +90,7 @@
             @for (line of deliveryLines; track line.orderTypeId) {
               <label>{{ line.name }} delivered<input [name]="'delivery-qty-' + line.orderTypeId" type="number" min="0" step="1" inputmode="numeric" [(ngModel)]="line.quantity" (ngModelChange)="syncLineWeight(line)"></label>
               @if (!usesQuantityAsWeight(line.name)) { <label>{{ line.name }} weight (kg)<input [name]="'delivery-weight-' + line.orderTypeId" type="number" min="0" step="0.01" inputmode="decimal" [(ngModel)]="line.weight"></label> }
+              @if (canViewDestinationRates) { <label>{{ line.name }} rate (₹/kg)<input [name]="'delivery-rate-' + line.orderTypeId" type="number" min="0" step="0.01" inputmode="decimal" [(ngModel)]="line.rate" [disabled]="saving"></label> }
             }
             <label>Bill number<input name="deliveryBillNumber" maxlength="100" [(ngModel)]="deliveryBillNumber"></label>
             <label class="wide">{{ editingDeliveryId ? 'Actual delivery note' : 'Shortage note (required for an incomplete delivery)' }}<input name="reason" [(ngModel)]="reason"></label>

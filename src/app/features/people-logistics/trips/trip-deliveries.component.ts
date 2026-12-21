@@ -1270,7 +1270,10 @@ export class TripDeliveriesComponent implements OnInit {
             name: line.name,
             quantity: actual ? actual.quantity : 0,
             weight: actual ? actual.weight : 0,
-            rate: actual ? actual.rate : line.rate
+            rate: actual ? actual.rate :
+              line.orderTypeId === -1 ? this.broilerRate :
+              line.orderTypeId === -2 ? this.cullsRate :
+              line.orderTypeId === -3 ? this.feedRate : line.rate
           };
         })
       : [];
@@ -1305,9 +1308,12 @@ export class TripDeliveriesComponent implements OnInit {
       const editing = !!this.editingDeliveryId;
       const hasPositiveOrderLines = this.deliveryLines.some((l) => l.orderTypeId > 0);
       const deliveryId = await this.service.saveDelivery(tripId, this.activeOrderId, {
-        broiler: Number(this.broiler), broilerWeight: Number(this.broilerWeight), broilerRate: Number(this.broilerRate),
-        culls: Number(this.culls), cullsWeight: Number(this.cullsWeight), cullsRate: Number(this.cullsRate),
-        feed: Number(this.feed), feedWeight: Number(this.feedWeight), feedRate: Number(this.feedRate),
+        broiler: Number(this.broiler), broilerWeight: Number(this.broilerWeight),
+        broilerRate: Number(this.deliveryLines.find((line) => line.orderTypeId === -1)?.rate ?? this.broilerRate),
+        culls: Number(this.culls), cullsWeight: Number(this.cullsWeight),
+        cullsRate: Number(this.deliveryLines.find((line) => line.orderTypeId === -2)?.rate ?? this.cullsRate),
+        feed: Number(this.feed), feedWeight: Number(this.feedWeight),
+        feedRate: Number(this.deliveryLines.find((line) => line.orderTypeId === -3)?.rate ?? this.feedRate),
         remarks: this.remarks, reason: this.reason, billNumber: this.deliveryBillNumber.trim(),
         ...(hasPositiveOrderLines ? {
           orderLines: this.deliveryLines
