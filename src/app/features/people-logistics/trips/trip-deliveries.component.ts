@@ -761,13 +761,20 @@ export class TripDeliveriesComponent implements OnInit {
     return this.supplierReceipts.length > 0 && allDestinationsDelivered &&
       this.weightReconciliationDifference() > this.weightToleranceKg;
   }
+  private isCullsMortality(record: TripRecord): boolean {
+    const note = String(record['remarks'] ?? record['reason'] ?? '').trim().toLowerCase();
+    return /\bculls?\b|\d+culls?/i.test(note);
+  }
   totalMortalityWeight(): number {
-    return this.mortalities.reduce((sum, record) => sum + this.number(record['weight']), 0);
+    return this.mortalities.reduce((sum, record) => {
+      if (this.isCullsMortality(record)) return sum;
+      return sum + this.number(record['weight']);
+    }, 0);
   }
   weightReconciliationDifference(): number {
     if (!this.supplierReceipts.length || !this.deliveries.length) return 0;
     return Math.round(Math.abs(
-      this.totalActualSupplierWeight() - this.totalActualVendorDeliveryWeight() - this.totalMortalityWeight()
+      this.totalActualSupplierBroilerWeight() - this.totalActualVendorDeliveryBroilerWeight() - this.totalMortalityWeight()
     ) * 100) / 100;
   }
   get hasMissingDestinationDeliveries(): boolean {
@@ -830,6 +837,10 @@ export class TripDeliveriesComponent implements OnInit {
   }
   private isFeedOrderType(orderTypeId: number): boolean {
     return (this.orderTypeNames.get(Number(orderTypeId)) ?? '').trim().toLowerCase().includes('feed');
+  }
+
+  private isBroilerOrderType(orderTypeId: number): boolean {
+    return (this.orderTypeNames.get(Number(orderTypeId)) ?? '').trim().toLowerCase().includes('broiler');
   }
 
   private destinationPlannedBirdQty(destination: TripRecord): number {
@@ -932,6 +943,22 @@ export class TripDeliveriesComponent implements OnInit {
       }
       return sum + this.number(delivery['broilerWeight']) + this.number(delivery['cullsWeight']) + this.number(delivery['feedWeight']);
     }, 0);
+  }
+  totalActualSupplierBroilerWeight(): number {
+    return this.sumActualBroilerWeight(this.supplierReceipts);
+  }
+  totalActualVendorDeliveryBroilerWeight(): number {
+    return this.sumActualBroilerWeight(this.deliveries);
+  }
+  private sumActualBroilerWeight(records: TripRecord[]): number {
+    const total = records.reduce((sum, record) => {
+      const lines = this.parseOrderLines(record['orderLines']);
+      if (lines.length && this.orderTypeNames.size > 0) {
+        return sum + lines.reduce((lSum, l) => this.isBroilerOrderType(l.orderTypeId) ? lSum + l.weight : lSum, 0);
+      }
+      return sum + this.number(record['broilerWeight']);
+    }, 0);
+    return Math.round(total * 100) / 100;
   }
   allSupplierReceiptsSaved(): boolean { return this.supplierReceiptForms.length > 0 && this.supplierReceiptForms.every((form) => !!this.supplierReceipt(form.vendorId)); }
   proposedLoadedBroiler(): number { return this.supplierPickups.reduce((sum, pickup) => sum + pickup.broiler.quantity, 0); }

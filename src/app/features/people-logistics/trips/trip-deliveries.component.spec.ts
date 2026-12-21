@@ -260,24 +260,41 @@ describe('TripDeliveriesComponent payments', () => {
     }), [], [], '83');
   });
 
-  it('compares total actual supplier pickup and vendor delivery weights using a 1 kg inclusive tolerance', () => {
+  it('compares broiler pickup and vendor delivery weights in reconciliation using a 1 kg inclusive tolerance while keeping table totals for all items', () => {
+    component.orderTypeNames = new Map([[1, 'Broiler'], [2, 'Culls'], [3, 'Feed']]);
     component.supplierReceipts = [
-      { broilerWeight: 500, cullsWeight: 100, feedWeight: 20 },
+      { broilerWeight: 500, cullsWeight: 100, feedWeight: 20, orderLines: JSON.stringify([{ orderTypeId: 1, quantity: 200, weight: 500, rate: 100, total: 50000 }, { orderTypeId: 2, quantity: 50, weight: 100, rate: 80, total: 8000 }, { orderTypeId: 3, quantity: 10, weight: 20, rate: 40, total: 800 }]) },
       { broilerWeight: 250, cullsWeight: 50, feedWeight: 10 }
     ];
     component.deliveries = [
-      { broilerWeight: 500, cullsWeight: 100, feedWeight: 20 },
-      { broilerWeight: 250, cullsWeight: 50, feedWeight: 9 }
+      { broilerWeight: 500, cullsWeight: 100, feedWeight: 20, orderLines: JSON.stringify([{ orderTypeId: 1, quantity: 200, weight: 500, rate: 100, total: 50000 }, { orderTypeId: 2, quantity: 50, weight: 100, rate: 80, total: 8000 }, { orderTypeId: 3, quantity: 10, weight: 20, rate: 40, total: 800 }]) },
+      { broilerWeight: 250, cullsWeight: 40, feedWeight: 9 }
     ];
 
     expect(component.totalActualSupplierWeight()).toBe(930);
-    expect(component.totalActualVendorDeliveryWeight()).toBe(929);
+    expect(component.totalActualVendorDeliveryWeight()).toBe(919);
+    expect(component.totalActualSupplierBroilerWeight()).toBe(750);
+    expect(component.totalActualVendorDeliveryBroilerWeight()).toBe(750);
+    expect(component.weightReconciliationDifference()).toBe(0);
+    expect(component.hasWeightReconciliationMismatch).toBeFalse();
+
+    component.deliveries[1]['broilerWeight'] = 249;
     expect(component.weightReconciliationDifference()).toBe(1);
     expect(component.hasWeightReconciliationMismatch).toBeFalse();
 
-    component.deliveries[1]['feedWeight'] = 8.99;
+    component.deliveries[1]['broilerWeight'] = 248.99;
     expect(component.weightReconciliationDifference()).toBe(1.01);
     expect(component.hasWeightReconciliationMismatch).toBeTrue();
+
+    component.deliveries[1]['broilerWeight'] = 245;
+    component.mortalities = [
+      { quantity: 2, weight: 4.5, remarks: 'Broiler heat stress' },
+      { quantity: 10, weight: 12.5, remarks: 'Culls mortality' }
+    ];
+    expect(component.totalMortality()).toBe(12);
+    expect(component.totalMortalityWeight()).toBe(4.5);
+    expect(component.weightReconciliationDifference()).toBe(0.5);
+    expect(component.hasWeightReconciliationMismatch).toBeFalse();
   });
 
   it('calculates received payments, supplier payouts, and outstanding supplier balance separately', () => {

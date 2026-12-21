@@ -1,6 +1,6 @@
 import { HttpClient } from '@angular/common/http';
-import { Injectable } from '@angular/core';
-import { BehaviorSubject, firstValueFrom } from 'rxjs';
+import { Injectable, NgZone } from '@angular/core';
+import { BehaviorSubject } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { SessionAuthService } from './session-auth.service';
 
@@ -10,15 +10,18 @@ export class TenantConfigService {
   readonly flags$ = this.flagsSubject.asObservable();
   private loadedForEmail: string | null = null;
   private inflight: Promise<Record<string, boolean>> | null = null;
+  private inflightEmail: string | null = null;
 
   constructor(
     private readonly http: HttpClient,
-    private readonly auth: SessionAuthService
+    private readonly auth: SessionAuthService,
+    private readonly ngZone: NgZone
   ) {
     this.auth.session$.subscribe((session) => {
       if (!session) {
         this.loadedForEmail = null;
         this.inflight = null;
+        this.inflightEmail = null;
         this.flagsSubject.next({});
         return;
       }
@@ -36,31 +39,43 @@ export class TenantConfigService {
     return key === 'logistics_trips_enabled';
   }
 
-  async ensureLoaded(force = false): Promise<Record<string, boolean>> {
+  ensureLoaded(force = false): Promise<Record<string, boolean>> {
     const user = this.auth.currentUser;
-    if (!user) return {};
-    if (!force && this.loadedForEmail === user.email) {
-      return this.flagsSubject.value;
+    if (!user) return Promise.resolve({});
+    const email = user.email;
+    if (!force && this.loadedForEmail === email) {
+      return Promise.resolve(this.flagsSubject.value);
     }
-    if (this.inflight && !force) {
+    if (this.inflight && this.inflightEmail === email) {
       return this.inflight;
     }
-    const email = user.email;
-    this.inflight = firstValueFrom(
-      this.http.get<Record<string, boolean>>(`${environment.apiUrl}/tenants/current/config`)
-    )
-      .then((flags) => {
-        this.loadedForEmail = email;
-        this.flagsSubject.next(flags ?? {});
-        return flags ?? {};
-      })
-      .catch(() => {
-        this.loadedForEmail = email;
-        return this.flagsSubject.value;
-      })
-      .finally(() => {
-        this.inflight = null;
+    this.inflightEmail = email;
+    this.inflight = new Promise<Record<string, boolean>>((resolve) => {
+      this.http.get<Record<string, boolean>>(`${environment.apiUrl}/tenants/current/config`).subscribe({
+        next: (flags) => {
+          this.ngZone.run(() => {
+            this.inflight = null;
+            this.inflightEmail = null;
+            if (this.auth.currentUser?.email !== email) {
+              resolve({});
+              return;
+            }
+            const normalized = flags ?? {};
+            this.loadedForEmail = email;
+            this.flagsSubject.next(normalized);
+            resolve(normalized);
+          });
+        },
+        error: () => {
+          this.ngZone.run(() => {
+            this.inflight = null;
+            this.inflightEmail = null;
+            this.loadedForEmail = null;
+            resolve(this.flagsSubject.value);
+          });
+        }
       });
+    });
     return this.inflight;
   }
 }

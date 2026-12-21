@@ -292,38 +292,44 @@ export class TripService {
       .filter((line) => Number.isSafeInteger(line.orderTypeId) && line.orderTypeId > 0);
   }
 
-  private actualSupplierPickupWeight(data: TripDeliveryData): number {
-    return data.supplierReceipts.reduce((sum, receipt) => {
-      const orderLines = this.parseOrderLines(receipt['orderLines']);
-      if (orderLines.length) {
-        return sum + orderLines.reduce((lSum, l) => lSum + (Number.isFinite(l.weight) && l.weight > 0 ? l.weight : 0), 0);
+  private broilerOrderTypeIds(data: TripDeliveryData): Set<number> {
+    return new Set(
+      (data.orderTypes ?? [])
+        .filter((ot) => ot.name.trim().toLowerCase().includes('broiler'))
+        .map((ot) => Number(ot.id))
+    );
+  }
+
+  private sumBroilerRecordWeight(records: TripRecord[], broilerTypeIds: Set<number>): number {
+    return records.reduce((sum, record) => {
+      const orderLines = this.parseOrderLines(record['orderLines']);
+      if (orderLines.length && broilerTypeIds.size > 0) {
+        return sum + orderLines.reduce(
+          (lSum, l) => broilerTypeIds.has(l.orderTypeId) && Number.isFinite(l.weight) && l.weight > 0 ? lSum + l.weight : lSum,
+          0
+        );
       }
-      const weight = ['broilerWeight', 'cullsWeight', 'feedWeight']
-        .reduce((lineSum, field) => {
-          const value = Number(receipt[field] ?? 0);
-          return lineSum + (Number.isFinite(value) && value > 0 ? value : 0);
-        }, 0);
-      return sum + weight;
+      const value = Number(record['broilerWeight'] ?? 0);
+      return sum + (Number.isFinite(value) && value > 0 ? value : 0);
     }, 0);
   }
 
+  private actualSupplierPickupWeight(data: TripDeliveryData): number {
+    return this.sumBroilerRecordWeight(data.supplierReceipts, this.broilerOrderTypeIds(data));
+  }
+
   private actualVendorDeliveryWeight(data: TripDeliveryData): number {
-    return data.deliveries.reduce((sum, delivery) => {
-      const orderLines = this.parseOrderLines(delivery['orderLines']);
-      if (orderLines.length) {
-        return sum + orderLines.reduce((lSum, l) => lSum + (Number.isFinite(l.weight) && l.weight > 0 ? l.weight : 0), 0);
-      }
-      const weight = ['broilerWeight', 'cullsWeight', 'feedWeight']
-        .reduce((lineSum, field) => {
-          const value = Number(delivery[field] ?? 0);
-          return lineSum + (Number.isFinite(value) && value > 0 ? value : 0);
-        }, 0);
-      return sum + weight;
-    }, 0);
+    return this.sumBroilerRecordWeight(data.deliveries, this.broilerOrderTypeIds(data));
+  }
+
+  private isCullsMortality(record: TripRecord): boolean {
+    const note = String(record['remarks'] ?? record['reason'] ?? '').trim().toLowerCase();
+    return /\bculls?\b|\d+culls?/i.test(note);
   }
 
   private actualMortalityWeight(data: TripDeliveryData): number {
     return data.mortalities.reduce((sum, record) => {
+      if (this.isCullsMortality(record)) return sum;
       const value = Number(record['weight'] ?? 0);
       return sum + (Number.isFinite(value) && value > 0 ? value : 0);
     }, 0);
