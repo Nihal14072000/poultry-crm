@@ -167,9 +167,10 @@
                 <tr class="table-total-row destination-summary-row" [attr.tabindex]="canExpandDestinationDetails ? 0 : null" [attr.aria-expanded]="canExpandDestinationDetails ? expandedDestinationTotal : null" [attr.aria-label]="canExpandDestinationDetails ? (expandedDestinationTotal ? 'Collapse' : 'Expand') + ' total delivery breakdown' : null" (click)="toggleDestinationTotalDetails()" (keydown.enter)="toggleDestinationTotalDetails()" (keydown.space)="canExpandDestinationDetails && $event.preventDefault(); toggleDestinationTotalDetails()">
                   <td>@if (canExpandDestinationDetails) { <img class="destination-disclosure-icon" [class.expanded]="expandedDestinationTotal" src="assets/icons/actions/arrow-up.svg" alt="" aria-hidden="true"> }</td>
                   <th scope="row">TOTAL</th>
-                  <th scope="row">@if (auth.currentUser?.role === 'Organization Admin') { Avg Rate: {{ averageBroilerSellRate() | currency:'INR':'symbol':'1.2-2' }}/kg } @else { TOTAL }</th>
+                  <th scope="row">@if (auth.currentUser?.role === 'Organization Admin') { Avg Rate: {{ averageBroilerSellRate() | currency:'INR':'symbol':'1.2-2' }}/kg }</th>
+                  <td><strong>Actual delivery · {{ totalDelivered() }} Qty / {{ totalActualVendorDeliveryBroilerWeight() }} kg</strong></td>
                   <td>@if (canViewActualSales) { <strong>Total sales · {{ actualSalesTotal() | currency:'INR':'symbol':'1.2-2' }}</strong> }</td>
-                  <td colspan="3"></td>
+                  <td colspan="2"></td>
                 </tr>
                 @if (expandedDestinationTotal && canExpandDestinationDetails) {
                   <tr class="destination-details-row">
