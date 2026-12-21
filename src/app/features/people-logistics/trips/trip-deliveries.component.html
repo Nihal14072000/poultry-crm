@@ -38,7 +38,7 @@
               @for (line of form.lines; track line.orderTypeId) {
                 <tr><th scope="row">{{ line.name }}</th><td>{{ line.plannedQty }}@if (!usesQuantityAsWeight(line.name)) { · {{ line.plannedWeight }} kg }@if (canViewPickupFinancials) {  · {{ line.plannedRate | currency:'INR':'symbol':'1.2-2' }}/kg · {{ line.plannedTotal | currency:'INR':'symbol':'1.2-2' }} }</td><td>{{ supplierLineActualSummary(form, line) }}</td></tr>
               }
-            </tbody>@if (canViewPickupFinancials) { <tfoot><tr class="table-total-row"><th scope="row">TOTAL</th><td><strong>Total quotation · {{ planned.total | currency:'INR':'symbol':'1.2-2' }}</strong></td><td><strong>Total pickup · {{ number(supplierReceipt(form.vendorId)?.['total']) | currency:'INR':'symbol':'1.2-2' }}</strong></td></tr></tfoot> }</table></div>
+            </tbody>@if (canViewPickupFinancials) { <tfoot><tr class="table-total-row"><th scope="row">@if (auth.currentUser?.role === 'Organization Admin') { Avg Rate: {{ averageBroilerPickupRate() | currency:'INR':'symbol':'1.2-2' }}/kg } @else { TOTAL }</th><td><strong>Total quotation · {{ planned.total | currency:'INR':'symbol':'1.2-2' }}</strong></td><td><strong>Total pickup · {{ number(supplierReceipt(form.vendorId)?.['total']) | currency:'INR':'symbol':'1.2-2' }}</strong></td></tr></tfoot> }</table></div>
           }
           @if (activePickupVendorId === form.vendorId) {
             <div class="pickup-entry-grid">
@@ -167,7 +167,7 @@
                 <tr class="table-total-row destination-summary-row" [attr.tabindex]="canExpandDestinationDetails ? 0 : null" [attr.aria-expanded]="canExpandDestinationDetails ? expandedDestinationTotal : null" [attr.aria-label]="canExpandDestinationDetails ? (expandedDestinationTotal ? 'Collapse' : 'Expand') + ' total delivery breakdown' : null" (click)="toggleDestinationTotalDetails()" (keydown.enter)="toggleDestinationTotalDetails()" (keydown.space)="canExpandDestinationDetails && $event.preventDefault(); toggleDestinationTotalDetails()">
                   <td>@if (canExpandDestinationDetails) { <img class="destination-disclosure-icon" [class.expanded]="expandedDestinationTotal" src="assets/icons/actions/arrow-up.svg" alt="" aria-hidden="true"> }</td>
                   <th scope="row">TOTAL</th>
-                  <td><strong>Actual delivery · {{ totalDelivered() }} Qty / {{ totalActualVendorDeliveryBroilerWeight() }} kg</strong></td>
+                  <th scope="row">@if (auth.currentUser?.role === 'Organization Admin') { Avg Rate: {{ averageBroilerSellRate() | currency:'INR':'symbol':'1.2-2' }}/kg } @else { TOTAL }</th>
                   <td>@if (canViewActualSales) { <strong>Total sales · {{ actualSalesTotal() | currency:'INR':'symbol':'1.2-2' }}</strong> }</td>
                   <td colspan="3"></td>
                 </tr>

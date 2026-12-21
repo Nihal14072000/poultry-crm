@@ -141,3 +141,12 @@ td small { color:#879289; margin-top:3px; }
 
 .destination-line-grid.has-total-sales { grid-template-columns:minmax(90px,1.2fr) repeat(3,minmax(78px,1fr)); min-width:360px; }
 .destination-line-grid.has-total-sales .destination-line-total { grid-column:auto; }
+
+.reconcile { align-items:flex-start; position:relative; }
+.reconcile > div:first-child { padding-right:250px; }
+.broiler-average-rates { align-items:flex-end; color:#1d4ed8; display:flex; flex-direction:column; font-size:12px; font-weight:700; gap:8px; position:absolute; right:19px; text-align:right; top:17px; }
+.broiler-average-rates strong { color:#1d4ed8; white-space:nowrap; }
+@media(max-width:560px) {
+  .reconcile > div:first-child { padding-right:0; }
+  .broiler-average-rates { align-self:flex-end; margin:8px 0 0; position:static; }
+}
