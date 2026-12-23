@@ -1,7 +1,10 @@
 import { CommonModule, CurrencyPipe, DatePipe } from '@angular/common';
-import { Component, OnInit } from '@angular/core';
+import { Component, OnDestroy, OnInit, Optional } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { FinanceApiService, FinanceRecord } from '../../../common/services/finance-api.service';
+import { TenantConfigService } from '../../../common/services/tenant-config.service';
 import { PartyDirectoryRecord, TripApiService } from '../../../common/services/trip-api.service';
 import { PartyLoadingSkeletonComponent } from './party-loading-skeleton.component';
 
@@ -10,11 +13,11 @@ type PartyType = 'buying' | 'selling';
 @Component({
   selector: 'app-party-details',
   standalone: true,
-  imports: [CommonModule, CurrencyPipe, DatePipe, RouterLink, PartyLoadingSkeletonComponent],
+  imports: [CommonModule, FormsModule, CurrencyPipe, DatePipe, RouterLink, PartyLoadingSkeletonComponent],
   templateUrl: './party-details.component.html',
   styleUrl: './party-details.component.css'
 })
-export class PartyDetailsComponent implements OnInit {
+export class PartyDetailsComponent implements OnInit, OnDestroy {
   partyType: PartyType = 'buying';
   party?: PartyDirectoryRecord;
   orders: Record<string, unknown>[] = [];
@@ -26,13 +29,24 @@ export class PartyDetailsComponent implements OnInit {
   loading = true;
   errorMessage = '';
 
+  ledgerFromDate = PartyDetailsComponent.defaultMonthStart();
+  ledgerToDate = PartyDetailsComponent.defaultToday();
+  ledgerPdfLoading = false;
+  ledgerPdfError = '';
+  ledgerPdfModalOpen = false;
+  ledgerPdfSafeUrl?: SafeResourceUrl;
+  private ledgerPdfObjectUrl?: string;
+
   constructor(
     private readonly route: ActivatedRoute,
     private readonly tripsApi: TripApiService,
-    private readonly financeApi: FinanceApiService
+    private readonly financeApi: FinanceApiService,
+    @Optional() private readonly tenantConfig?: TenantConfigService,
+    @Optional() private readonly sanitizer?: DomSanitizer
   ) {}
 
   async ngOnInit(): Promise<void> {
+    void this.tenantConfig?.ensureLoaded();
     this.partyType = this.route.snapshot.data['partyType'] === 'selling' ? 'selling' : 'buying';
     const partyId = this.route.snapshot.paramMap.get('partyId') ?? '';
     if (!/^\d+$/.test(partyId) || Number(partyId) < 1) {
@@ -62,6 +76,109 @@ export class PartyDetailsComponent implements OnInit {
     } finally {
       this.loading = false;
     }
+  }
+
+  ngOnDestroy(): void {
+    this.revokeLedgerObjectUrl();
+  }
+
+  get ledgerPdfEnabled(): boolean {
+    return !!this.tenantConfig?.isFeatureEnabled('party_ledger_pdf_enabled');
+  }
+
+  get ledgerReportTitle(): string {
+    return this.partyType === 'selling' ? 'Customer Ledger Report' : 'Supplier Ledger Report';
+  }
+
+  async viewLedgerPdf(): Promise<void> {
+    const blob = await this.fetchLedgerPdfBlob();
+    if (!blob) return;
+    this.revokeLedgerObjectUrl();
+    this.ledgerPdfObjectUrl = URL.createObjectURL(blob);
+    this.ledgerPdfSafeUrl = this.sanitizer?.bypassSecurityTrustResourceUrl(this.ledgerPdfObjectUrl);
+    this.ledgerPdfModalOpen = true;
+  }
+
+  async downloadLedgerPdf(): Promise<void> {
+    const blob = await this.fetchLedgerPdfBlob();
+    if (!blob) return;
+    const url = URL.createObjectURL(blob);
+    this.triggerDownload(url);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  downloadCurrentLedgerPdf(): void {
+    if (!this.ledgerPdfObjectUrl) return;
+    this.triggerDownload(this.ledgerPdfObjectUrl);
+  }
+
+  openLedgerPdfInNewTab(): void {
+    if (!this.ledgerPdfObjectUrl) return;
+    window.open(this.ledgerPdfObjectUrl, '_blank', 'noopener');
+  }
+
+  closeLedgerModal(): void {
+    this.ledgerPdfModalOpen = false;
+  }
+
+  private async fetchLedgerPdfBlob(): Promise<Blob | null> {
+    if (!this.party || this.ledgerPdfLoading) return null;
+    if (!this.ledgerFromDate || !this.ledgerToDate || this.ledgerFromDate > this.ledgerToDate) {
+      this.ledgerPdfError = 'Select a valid From Date and To Date.';
+      return null;
+    }
+    this.ledgerPdfLoading = true;
+    this.ledgerPdfError = '';
+    try {
+      return await this.tripsApi.getPartyLedgerPdfBlob(
+        this.partyType,
+        this.party.id,
+        this.ledgerFromDate,
+        this.ledgerToDate
+      );
+    } catch (error) {
+      this.ledgerPdfError = error instanceof Error ? error.message : 'Unable to generate ledger PDF.';
+      return null;
+    } finally {
+      this.ledgerPdfLoading = false;
+    }
+  }
+
+  private triggerDownload(objectUrl: string): void {
+    const safeParty = (this.party?.name ?? 'party')
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-|-$/g, '') || 'party';
+    const anchor = document.createElement('a');
+    anchor.href = objectUrl;
+    anchor.download = `${safeParty}-ledger-${this.ledgerFromDate}-to-${this.ledgerToDate}.pdf`;
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+  }
+
+  private revokeLedgerObjectUrl(): void {
+    if (this.ledgerPdfObjectUrl) {
+      URL.revokeObjectURL(this.ledgerPdfObjectUrl);
+      this.ledgerPdfObjectUrl = undefined;
+      this.ledgerPdfSafeUrl = undefined;
+    }
+  }
+
+  private static defaultToday(): string {
+    const now = new Date();
+    const y = now.getFullYear();
+    const m = String(now.getMonth() + 1).padStart(2, '0');
+    const d = String(now.getDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
+  }
+
+  private static defaultMonthStart(): string {
+    const now = new Date();
+    const y = now.getFullYear();
+    const m = String(now.getMonth() + 1).padStart(2, '0');
+    return `${y}-${m}-01`;
   }
 
   get partyLabel(): string {
