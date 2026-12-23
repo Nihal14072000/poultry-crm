@@ -16,7 +16,7 @@
               <a class="notification-item trip-notification-link" [routerLink]="tripRoute(trip)" (click)="notificationsOpen = false">
                 <span class="notification-severity" [ngClass]="tripStatusClass(trip['status'] + '')"></span>
                 <div>
-                  <strong>{{ trip['tripNumber'] }} · {{ trip['route'] }}</strong>
+                  <strong>{{ trip['tripNumber'] }}@if (trip['route']) { · {{ trip['route'] }} }</strong>
                   <p>{{ tripParticipants(trip) }}</p>
                   <small>{{ trip['tripDate'] }}</small>
                 </div>

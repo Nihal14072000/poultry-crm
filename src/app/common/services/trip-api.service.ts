@@ -3,7 +3,7 @@ import { Injectable } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { Employee } from '../models/directory.model';
-import { CreateTripInput, TripRecord, TripVendorPickup } from '../models/trip.model';
+import { CreateTripInput, isBroilerOrderTypeName, TripRecord, TripVendorPickup } from '../models/trip.model';
 import { ExpenseRecord } from './expenses-api.service';
 import { SessionAuthService } from './session-auth.service';
 
@@ -34,6 +34,7 @@ interface ApiParty extends ApiEntity {
 interface ApiTrip extends Record<string, unknown> {
   tripId?: number;
   tripNumber?: string;
+  tripType?: string;
   id?: number;
   vehicle?: ApiEntity;
   driver?: Employee;
@@ -180,6 +181,7 @@ export interface PartyDirectoryRecord {
 export class TripApiService {
   private readonly baseUrl = environment.apiUrl;
   private orderTypesRequest?: Promise<ApiEntity[]>;
+  private cachedOrderTypesOwner: string | null = null;
 
   constructor(
     private readonly http: HttpClient,
@@ -294,11 +296,21 @@ export class TripApiService {
 
   private static readonly orderTypesCacheKey = 'flockwise.orderTypes.cache';
 
+  private currentOrderTypesCacheKey(): string {
+    const user = this.auth.currentUser;
+    return `${TripApiService.orderTypesCacheKey}:${user?.email ?? 'anon'}:${user?.tenantName ?? 'default'}`;
+  }
+
   getOrderTypes(): Promise<ApiEntity[]> {
+    const cacheKey = this.currentOrderTypesCacheKey();
+    if (this.cachedOrderTypesOwner !== cacheKey) {
+      this.orderTypesRequest = undefined;
+      this.cachedOrderTypesOwner = cacheKey;
+    }
     if (!this.orderTypesRequest) {
       if (typeof window !== 'undefined') {
         try {
-          const cached = window.sessionStorage.getItem(TripApiService.orderTypesCacheKey);
+          const cached = window.sessionStorage.getItem(cacheKey);
           if (cached) {
             const parsed: unknown = JSON.parse(cached);
             if (Array.isArray(parsed) && parsed.length > 0) {
@@ -314,7 +326,7 @@ export class TripApiService {
         .then((rows) => {
           if (typeof window !== 'undefined' && Array.isArray(rows)) {
             try {
-              window.sessionStorage.setItem(TripApiService.orderTypesCacheKey, JSON.stringify(rows));
+              window.sessionStorage.setItem(cacheKey, JSON.stringify(rows));
             } catch {
               // Ignore storage quota errors.
             }
@@ -331,9 +343,11 @@ export class TripApiService {
 
   invalidateOrderTypesCache(): void {
     this.orderTypesRequest = undefined;
+    this.cachedOrderTypesOwner = null;
     if (typeof window !== 'undefined') {
       try {
         window.sessionStorage.removeItem(TripApiService.orderTypesCacheKey);
+        window.sessionStorage.removeItem(this.currentOrderTypesCacheKey());
       } catch {
         // Ignore storage errors.
       }
@@ -813,7 +827,7 @@ export class TripApiService {
     }
     const response = await firstValueFrom(this.http.put<ApiTrip>(
       `${this.baseUrl}/trips/${tripId}/update`,
-      { ...this.toRequest(input, options, String(tripId)), tripId, status: existing.status }
+      { ...this.toRequest(input, options, String(tripId)), tripId, status: input.tripType === 'OPEN' ? 'Completed' : existing.status }
     ));
     return this.tripRecord(response, new Map(), new Map());
   }
@@ -873,13 +887,15 @@ export class TripApiService {
   }
 
   private toRequest(input: CreateTripInput, options: TripFormOptions, currentTripId?: string): Record<string, unknown> {
-    if (!input.route.trim() || input.route.trim().length > 120 || !this.isValidDate(input.tripDate)) {
-      throw new Error('Enter a valid trip date and route.');
+    const isOpenTrip = input.tripType === 'OPEN';
+    const trimmedRoute = String(input.route ?? '').trim();
+    if ((!isOpenTrip && !trimmedRoute) || trimmedRoute.length > 120 || !this.isValidDate(input.tripDate)) {
+      throw new Error(isOpenTrip ? 'Enter a valid trip date.' : 'Enter a valid trip date and route.');
     }
-    const vehicle = this.selected(options.vehicles, input.vehicleId, 'vehicle');
-    const driver = this.selected(options.drivers, input.driverId, 'driver');
-    const labour = this.selected(options.labourers, String(input.labourId ?? ''), 'labour employee');
-    const supervisor = this.selected(options.supervisors, String(input.supervisorId ?? ''), 'supervisor');
+    const vehicle = input.vehicleId || !isOpenTrip ? this.selected(options.vehicles, input.vehicleId, 'vehicle') : undefined;
+    const driver = input.driverId || !isOpenTrip ? this.selected(options.drivers, input.driverId, 'driver') : undefined;
+    const labour = input.labourId || !isOpenTrip ? this.selected(options.labourers, String(input.labourId ?? ''), 'labour employee') : undefined;
+    const supervisor = input.supervisorId || !isOpenTrip ? this.selected(options.supervisors, String(input.supervisorId ?? ''), 'supervisor') : undefined;
     const activeTrips = (options.trips ?? []).filter((t) => {
       const isCurrent = !!currentTripId && (
         String(t['_demoId'] ?? '') === String(currentTripId) ||
@@ -890,10 +906,10 @@ export class TripApiService {
       const status = String(t['status'] ?? '').toLowerCase();
       return status !== 'completed' && status !== 'deleted';
     });
-    if (activeTrips.some((t) => String(t['driverId'] ?? '') === input.driverId)) {
+    if (!isOpenTrip && input.driverId && activeTrips.some((t) => String(t['driverId'] ?? '') === input.driverId)) {
       throw new Error('The selected driver is already assigned to an active trip.');
     }
-    if (input.supervisorId && activeTrips.some((t) => String(t['supervisorId'] ?? '') === String(input.supervisorId))) {
+    if (!isOpenTrip && input.supervisorId && activeTrips.some((t) => String(t['supervisorId'] ?? '') === String(input.supervisorId))) {
       throw new Error('The selected supervisor is already assigned to an active trip.');
     }
     if (!Array.isArray(input.vendorPickups) || !input.vendorPickups.length) {
@@ -933,10 +949,11 @@ export class TripApiService {
       return this.partyPayload(party, orders);
     });
     return {
-      vehicle: this.vehiclePayload(vehicle),
-      driver: this.employeePayload(driver),
-      labour: this.employeePayload(labour),
-      supervisor: this.supervisorPayload(supervisor),
+      tripType: isOpenTrip ? 'OPEN' : 'STANDARD',
+      vehicle: vehicle ? this.vehiclePayload(vehicle) : null,
+      driver: driver ? this.employeePayload(driver) : null,
+      labour: labour ? this.employeePayload(labour) : null,
+      supervisor: supervisor ? this.supervisorPayload(supervisor) : null,
       buyingParties,
       sellingParties,
       ...(input.payments?.length ? {
@@ -948,9 +965,9 @@ export class TripApiService {
         }))
       } : {}),
       ...(input.expenses?.length ? { expenses: input.expenses } : {}),
-      route: input.route.trim(),
+      route: trimmedRoute || null,
       date: input.tripDate,
-      status: 'Assigned'
+      status: isOpenTrip ? 'Completed' : 'Assigned'
     };
   }
 
@@ -1198,7 +1215,7 @@ export class TripApiService {
     for (const orderType of orderTypes) {
       if (orderType.isDeleted || !Number.isSafeInteger(orderType.id) || orderType.id < 1) continue;
       const name = String(orderType.name ?? '').trim().toLowerCase();
-      const kind = name.includes('broiler') ? 'broiler' : name.includes('cull') ? 'culls' : name.includes('feed') ? 'feed' : undefined;
+      const kind = isBroilerOrderTypeName(name) ? 'broiler' : name.includes('cull') ? 'culls' : name.includes('feed') ? 'feed' : undefined;
       if (kind) names.set(orderType.id, kind);
     }
     return names;
@@ -1271,7 +1288,7 @@ export class TripApiService {
     supervisors: Map<string, Employee> = new Map()
   ): TripRecord {
     const id = trip.tripId ?? trip.id;
-    if (!Number.isSafeInteger(id) || !id || typeof trip.date !== 'string' || typeof trip.route !== 'string') {
+    if (!Number.isSafeInteger(id) || !id || typeof trip.date !== 'string') {
       throw new Error('The trips API returned an invalid trip record.');
     }
     const vehicleId = trip.vehicle?.['id'] ?? trip['vehicleId'];
@@ -1284,6 +1301,7 @@ export class TripApiService {
     return {
       _demoId: String(id),
       tripNumber: String(trip.tripNumber ?? '').trim() || `TR-${String(id).padStart(4, '0')}`,
+      tripType: String(trip.tripType ?? trip['tripType'] ?? '').toUpperCase() === 'OPEN' ? 'OPEN' : 'STANDARD',
       tripDate: trip.date,
       vehicleId: String(vehicleId ?? ''),
       vehicleName: String(vehicle?.['vehNumber'] ?? ''),
@@ -1294,7 +1312,7 @@ export class TripApiService {
       labourName: String(trip.labour?.name ?? trip['labourName'] ?? ''),
       supervisorId: String(supervisorId ?? ''),
       supervisorName: String(supervisor?.name ?? ''),
-      route: trip.route,
+      route: String(trip.route ?? ''),
       status: String(trip.status ?? 'Assigned'),
       createdBy: String(trip['createdBy'] ?? ''),
       createdAt: String(trip['createDate'] ?? ''),

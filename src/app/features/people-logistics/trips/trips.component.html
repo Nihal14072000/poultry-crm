@@ -38,6 +38,7 @@
                 <td>
                   @if (isDeleted(trip)) { <span>{{ trip['tripNumber'] || 'Trip details' }}</span> }
                   @else { <a class="trip-link" [routerLink]="['/people-logistics/trips', trip['_demoId']]">{{ trip['tripNumber'] || 'Trip details' }}</a> }
+                  @if (trip['tripType'] === 'OPEN') { <span class="open-trip-tag">Open</span> }
                 </td>
                 <td>{{ trip['tripDate'] || '—' }}</td>
                 <td>{{ trip['vehicleName'] || '—' }}</td>

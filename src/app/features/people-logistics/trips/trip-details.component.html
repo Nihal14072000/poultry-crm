@@ -21,7 +21,7 @@
   } @else if (trip) {
     <section class="panel">
       <div class="section-heading">
-        <div><span class="step">TRIP ASSIGNMENT</span><h2>Assignment details</h2></div>
+        <div><span class="step">TRIP ASSIGNMENT</span><h2>Assignment details @if (isOpenTrip) { <span class="status status-pill">Open trip</span> }</h2></div>
         <span class="status status-pill" [ngClass]="trip['status'] | statusPill">{{ trip['status'] || '—' }}</span>
       </div>
       <dl class="details-grid">

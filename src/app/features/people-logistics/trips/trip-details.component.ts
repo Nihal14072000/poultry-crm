@@ -37,12 +37,21 @@ export class TripDetailsComponent implements OnInit {
     return this.rolePermissions.canAccessRoute('deliveries');
   }
 
+  private get isBookerOrSalesManager(): boolean {
+    return ['Booker', 'Sales Manager'].includes(this.auth.currentUser?.role ?? '');
+  }
+
+  get isOpenTrip(): boolean {
+    return String(this.trip?.['tripType'] ?? '').toUpperCase() === 'OPEN';
+  }
+
   get canViewPickupFinancials(): boolean {
+    if (this.isOpenTrip && this.isBookerOrSalesManager) return true;
     return !['Booker', 'Supervisor'].includes(this.auth.currentUser?.role ?? '');
   }
 
   get canViewDestinationRates(): boolean {
-    return this.auth.currentUser?.role === 'Organization Admin';
+    return this.auth.currentUser?.role === 'Organization Admin' || (this.isOpenTrip && this.isBookerOrSalesManager);
   }
 
   async ngOnInit(): Promise<void> {

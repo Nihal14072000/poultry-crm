@@ -565,6 +565,26 @@ describe('TripDeliveriesComponent payments', () => {
 
     expect(component.canEditActualDelivery).toBeTrue();
     expect(component.canEditActualRates).toBeFalse();
+    expect(component.canViewHeaderSales).toBeFalse();
+    expect(component.canViewPickupFinancials).toBeFalse();
+    expect(component.canViewActualSales).toBeFalse();
+    expect(component.canViewDestinationRates).toBeFalse();
+  });
+
+  it('allows Booker and Sales Manager to view Open Trip rates, sales, and bill PDFs while keeping Standard trips unchanged', () => {
+    for (const role of ['Booker', 'Sales Manager']) {
+      Object.defineProperty(component.auth, 'currentUser', {
+        configurable: true,
+        get: () => ({ role })
+      });
+      component.trip = { _demoId: '12', tripType: 'OPEN', status: 'Completed' };
+
+      expect(component.isOpenTrip).toBeTrue();
+      expect(component.canViewHeaderSales).toBeTrue();
+      expect(component.canViewPickupFinancials).toBeTrue();
+      expect(component.canViewActualSales).toBeTrue();
+      expect(component.canViewDestinationRates).toBeTrue();
+    }
   });
 
 });

@@ -5,10 +5,11 @@ import { Component, OnInit } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { NgSelectModule } from '@ng-select/ng-select';
-import { TripRecord, VendorDeliveryInput, VendorPickupInput } from '../../../common/models/trip.model';
+import { isBroilerOrderTypeName, TripRecord, VendorDeliveryInput, VendorPickupInput } from '../../../common/models/trip.model';
 import { DirectoryService } from '../../../common/services/directory.service';
 import { RolePermissionService } from '../../../common/services/role-permission.service';
 import { SessionAuthService } from '../../../common/services/session-auth.service';
+import { TenantConfigService } from '../../../common/services/tenant-config.service';
 import { summarizeTrip } from '../../../common/services/trip.service';
 import { TripApiService, TripFormOptions } from '../../../common/services/trip-api.service';
 import { firstValueFrom } from 'rxjs';
@@ -42,6 +43,7 @@ interface VendorDeliveryForm extends VendorDeliveryInput {
 
 interface TripFormDraft {
   version: 1;
+  tripType?: 'STANDARD' | 'OPEN';
   selectedSupervisorId: string;
   selectedVehicleId: string;
   selectedDriverId: string;
@@ -67,6 +69,7 @@ function isNullableNumber(value: unknown): value is number | null {
 
 function isTripFormDraft(value: unknown): value is TripFormDraft {
   if (!isObject(value) || value['version'] !== 1 ||
+    (value['tripType'] !== undefined && value['tripType'] !== 'STANDARD' && value['tripType'] !== 'OPEN') ||
     !['selectedSupervisorId', 'selectedVehicleId', 'selectedDriverId', 'route', 'tripDate'].every((key) => typeof value[key] === 'string') ||
     (value['selectedLabourId'] !== undefined && typeof value['selectedLabourId'] !== 'string') ||
     !Number.isSafeInteger(value['nextPickupKey']) || !Number.isSafeInteger(value['nextDeliveryKey']) ||
@@ -132,6 +135,7 @@ export class CreateTripComponent implements OnInit {
   selectedVehicleId = '';
   selectedDriverId = '';
   selectedLabourId = '';
+  tripType: 'STANDARD' | 'OPEN' = 'STANDARD';
   route = '';
   tripDate = today();
   feedUnit = '';
@@ -154,7 +158,8 @@ export class CreateTripComponent implements OnInit {
     private readonly activatedRoute: ActivatedRoute,
     private readonly router: Router,
     readonly rolePermissions: RolePermissionService,
-    private readonly auth: SessionAuthService
+    private readonly auth: SessionAuthService,
+    private readonly tenantConfig?: TenantConfigService
   ) {}
 
   async ngOnInit(): Promise<void> {
@@ -162,7 +167,8 @@ export class CreateTripComponent implements OnInit {
     try {
       const [options, products] = await Promise.all([
         this.tripApi.getFormOptions(),
-        firstValueFrom(this.directories.getDirectory('products'))
+        firstValueFrom(this.directories.getDirectory('products')),
+        this.tenantConfig?.ensureLoaded().catch(() => ({}))
       ]);
       this.formOptions = options;
       this.vehicles = options.vehicles.filter((record) =>
@@ -203,6 +209,7 @@ export class CreateTripComponent implements OnInit {
       if (this.editTripId) {
         const details = await this.tripApi.getTripDetails(this.editTripId);
         const trip = details.trip;
+        this.tripType = String(trip['tripType'] ?? '').toUpperCase() === 'OPEN' ? 'OPEN' : 'STANDARD';
         this.selectedVehicleId = String(trip['vehicleId'] ?? '');
         this.selectedDriverId = String(trip['driverId'] ?? '');
         this.selectedLabourId = String(trip['labourId'] ?? '');
@@ -311,6 +318,7 @@ export class CreateTripComponent implements OnInit {
   private currentDraft(): TripFormDraft {
     return {
       version: 1,
+      tripType: this.tripType,
       selectedSupervisorId: this.selectedSupervisorId,
       selectedVehicleId: this.selectedVehicleId,
       selectedDriverId: this.selectedDriverId,
@@ -350,6 +358,9 @@ export class CreateTripComponent implements OnInit {
       return;
     }
 
+    if (!this.editTripId && draft.tripType && (draft.tripType === 'STANDARD' || this.openTripsEnabled)) {
+      this.tripType = draft.tripType;
+    }
     this.selectedSupervisorId = draft.selectedSupervisorId;
     this.selectedVehicleId = draft.selectedVehicleId;
     this.selectedDriverId = draft.selectedDriverId;
@@ -390,6 +401,7 @@ export class CreateTripComponent implements OnInit {
   recordId(record: TripRecord): string { return String(record['_demoId'] ?? ''); }
 
   get availableDrivers(): TripRecord[] {
+    if (this.isOpenTrip) return this.drivers;
     const activeTrips = (this.formOptions?.trips ?? []).filter((trip) => {
       const isCurrentTrip = !!this.editTripId && (
         String(trip['_demoId'] ?? '') === this.editTripId ||
@@ -410,6 +422,7 @@ export class CreateTripComponent implements OnInit {
   }
 
   get availableSupervisors(): TripRecord[] {
+    if (this.isOpenTrip) return this.supervisors;
     const activeTrips = (this.formOptions?.trips ?? []).filter((trip) => {
       const isCurrentTrip = !!this.editTripId && (
         String(trip['_demoId'] ?? '') === this.editTripId ||
@@ -495,22 +508,23 @@ export class CreateTripComponent implements OnInit {
     const orderLines: NonNullable<VendorDeliveryInput['orderLines']> = [];
     for (const line of stop.lines) {
       if (line.orderTypeId === null) continue;
-      const ot = this.activeOrderTypes.find((item) => item.id === line.orderTypeId);
-      const name = (ot?.name ?? '').trim().toLowerCase();
-      if (name && name !== 'broiler') {
+      const orderTypeName = this.resolveOrderTypeName(line.orderTypeId);
+      const name = orderTypeName.trim().toLowerCase();
+      const isBroiler = isBroilerOrderTypeName(name);
+      if (name && !isBroiler) {
         line.weight = line.quantity;
       }
-      if (name === 'broiler') {
+      if (isBroiler) {
         stop.broilerQuantity = line.quantity; stop.broilerWeight = line.weight; stop.broilerRate = line.rate;
-      } else if (name === 'culls') {
+      } else if (name.includes('cull')) {
         stop.cullsQuantity = line.quantity; stop.cullsWeight = line.weight; stop.cullsRate = line.rate;
-      } else if (name === 'feed') {
+      } else if (name.includes('feed')) {
         stop.feedQuantity = line.quantity; stop.feedWeight = line.weight; stop.feedRate = line.rate;
       }
       if ((line.quantity ?? 0) > 0 || (line.weight ?? 0) > 0) {
         orderLines.push({
           orderTypeId: line.orderTypeId,
-          orderTypeName: ot?.name ?? '',
+          orderTypeName,
           quantity: line.quantity,
           weight: line.weight,
           rate: line.rate
@@ -530,7 +544,9 @@ export class CreateTripComponent implements OnInit {
     ];
     for (const s of specs) {
       if ((s.q ?? 0) > 0 || (s.w ?? 0) > 0 || (s.r ?? 0) > 0) {
-        const matched = this.activeOrderTypes.find((ot) => ot.name.trim().toLowerCase() === s.kind);
+        const matched = this.activeOrderTypes.find((ot) =>
+          s.kind === 'broiler' ? isBroilerOrderTypeName(ot.name) : ot.name.trim().toLowerCase().includes(s.kind === 'culls' ? 'cull' : s.kind)
+        );
         lines.push({ key: key++, orderTypeId: matched?.id ?? null, quantity: s.q, weight: s.w ?? null, rate: s.r });
       }
     }
@@ -571,17 +587,34 @@ export class CreateTripComponent implements OnInit {
     return '';
   }
 
+  private get isBookerOrSalesManager(): boolean {
+    return ['Booker', 'Sales Manager'].includes(this.auth.currentUser?.role ?? '');
+  }
+
+  get openTripsEnabled(): boolean {
+    return this.tenantConfig?.isFeatureEnabled('open_trips_enabled') ?? false;
+  }
+
+  get isOpenTrip(): boolean {
+    return this.tripType === 'OPEN' && (this.openTripsEnabled || !!this.editTripId);
+  }
+
+  setTripType(type: 'STANDARD' | 'OPEN'): void {
+    if (this.editTripId || this.saving || (type === 'OPEN' && !this.openTripsEnabled)) return;
+    this.tripType = type;
+  }
+
   get canViewPickupFinancials(): boolean {
+    if (this.isOpenTrip && this.isBookerOrSalesManager) return true;
     return !['Booker', 'Supervisor'].includes(this.auth.currentUser?.role ?? '');
   }
 
   get canViewDestinationRates(): boolean {
-    return this.auth.currentUser?.role === 'Organization Admin';
+    return this.auth.currentUser?.role === 'Organization Admin' || (this.isOpenTrip && this.isBookerOrSalesManager);
   }
 
   get canSave(): boolean {
-    const role = this.auth.currentUser?.role ?? '';
-    if (!this.editTripId && role === 'Booker') return true;
+    if (!this.editTripId && this.isBookerOrSalesManager) return true;
     return this.rolePermissions.can('trips', this.editTripId ? 'update' : 'create');
   }
 
@@ -655,19 +688,23 @@ export class CreateTripComponent implements OnInit {
     this.syncPickupKinds(pickup);
   }
 
+  private resolveOrderTypeName(orderTypeId: number | null): string {
+    if (orderTypeId === null) return '';
+    const numericId = Number(orderTypeId);
+    return this.activeOrderTypes.find((item) => Number(item.id) === numericId)?.name
+      ?? this.orderTypesById.get(numericId)?.name
+      ?? '';
+  }
+
   isBroilerOrderTypeId(orderTypeId: number | null): boolean {
-    if (orderTypeId === null) return false;
-    const orderType = this.activeOrderTypes.find((item) => item.id === orderTypeId);
-    return (orderType?.name ?? '').trim().toLowerCase() === 'broiler';
+    return isBroilerOrderTypeName(this.resolveOrderTypeName(orderTypeId));
   }
 
   hasBroilerPickupLine(pickup: VendorPickupForm): boolean { return pickup.lines.some((line) => line.orderTypeId !== null && !this.usesQuantityAsWeightOrderTypeId(line.orderTypeId)); }
   hasBroilerDeliveryLine(stop: VendorDeliveryForm): boolean { return stop.lines.some((line) => line.orderTypeId !== null && !this.usesQuantityAsWeightOrderTypeId(line.orderTypeId)); }
   usesQuantityAsWeightOrderTypeId(orderTypeId: number | null): boolean {
-    if (orderTypeId === null) return false;
-    const ot = this.activeOrderTypes.find((item) => item.id === orderTypeId);
-    const name = (ot?.name ?? '').trim().toLowerCase();
-    return !!name && name !== 'broiler';
+    const name = this.resolveOrderTypeName(orderTypeId).trim().toLowerCase();
+    return !!name && !isBroilerOrderTypeName(name);
   }
 
   syncPickupKinds(pickup: VendorPickupForm): void {
@@ -677,13 +714,15 @@ export class CreateTripComponent implements OnInit {
     const orderLines: NonNullable<VendorPickupInput['orderLines']> = [];
     for (const line of pickup.lines) {
       if (line.orderTypeId === null) continue;
-      const ot = this.activeOrderTypes.find((item) => item.id === line.orderTypeId);
-      const name = (ot?.name ?? '').trim().toLowerCase();
-      if (name && name !== 'broiler') {
+      const orderTypeName = this.resolveOrderTypeName(line.orderTypeId);
+      const name = orderTypeName.trim().toLowerCase();
+      const isBroiler = isBroilerOrderTypeName(name);
+      if (name && !isBroiler) {
         line.weight = line.quantity;
       }
-      if (name === 'broiler' || name === 'culls' || name === 'feed') {
-        pickup[name] = {
+      const kind = isBroiler ? 'broiler' : name.includes('cull') ? 'culls' : name.includes('feed') ? 'feed' : null;
+      if (kind) {
+        pickup[kind] = {
           quantity: line.quantity,
           weight: line.weight,
           rate: line.rate
@@ -692,7 +731,7 @@ export class CreateTripComponent implements OnInit {
       if ((line.quantity ?? 0) > 0 || (line.weight ?? 0) > 0) {
         orderLines.push({
           orderTypeId: line.orderTypeId,
-          orderTypeName: ot?.name ?? '',
+          orderTypeName,
           quantity: line.quantity,
           weight: line.weight,
           rate: line.rate
@@ -708,7 +747,9 @@ export class CreateTripComponent implements OnInit {
     for (const kind of ['broiler', 'culls', 'feed'] as const) {
       const line = pickup[kind];
       if ((line.quantity ?? 0) > 0 || (line.weight ?? 0) > 0 || (line.rate ?? 0) > 0) {
-        const matched = this.activeOrderTypes.find((ot) => ot.name.trim().toLowerCase() === kind);
+        const matched = this.activeOrderTypes.find((ot) =>
+          kind === 'broiler' ? isBroilerOrderTypeName(ot.name) : ot.name.trim().toLowerCase().includes(kind === 'culls' ? 'cull' : kind)
+        );
         lines.push({
           key: key++,
           orderTypeId: matched?.id ?? null,
@@ -870,18 +911,23 @@ export class CreateTripComponent implements OnInit {
       this.errorMessage = 'Trip reference data is unavailable. Reload the page before saving.';
       return;
     }
-    if (!this.selectedVehicleId || !this.selectedDriverId || !this.selectedLabourId || !this.route.trim() ||
-    !this.tripDate ||
-      !this.vendorPickups.length || this.hasPickupError || this.capacityError || !this.feedUnit ||
-      !this.selectedSupervisorId || this.deliveryStopError) {
-      this.errorMessage = 'Review the trip assignment, assigned supervisor, vendor destinations, and pickup details.';
+    const missingRequiredAssignments = !this.isOpenTrip && (
+      !this.selectedVehicleId || !this.selectedDriverId || !this.selectedLabourId ||
+      !this.route.trim() || !this.selectedSupervisorId
+    );
+    if (missingRequiredAssignments || this.route.trim().length > 120 ||
+      !this.tripDate || !this.vendorPickups.length || this.hasPickupError || this.capacityError ||
+      !this.feedUnit || this.deliveryStopError) {
+      this.errorMessage = this.isOpenTrip
+        ? 'Review the trip date, vendor destinations, and pickup details.'
+        : 'Review the trip assignment, assigned supervisor, vendor destinations, and pickup details.';
       return;
     }
-    if (!this.availableDrivers.some((d) => String(d['_demoId'] ?? d['id'] ?? '') === this.selectedDriverId)) {
+    if (!this.isOpenTrip && !this.availableDrivers.some((d) => String(d['_demoId'] ?? d['id'] ?? '') === this.selectedDriverId)) {
       this.errorMessage = 'The selected driver is already assigned to an active trip.';
       return;
     }
-    if (!this.availableSupervisors.some((s) => String(s['_demoId'] ?? s['id'] ?? '') === this.selectedSupervisorId)) {
+    if (!this.isOpenTrip && !this.availableSupervisors.some((s) => String(s['_demoId'] ?? s['id'] ?? '') === this.selectedSupervisorId)) {
       this.errorMessage = 'The selected supervisor is already assigned to an active trip.';
       return;
     }
@@ -889,6 +935,7 @@ export class CreateTripComponent implements OnInit {
     this.saving = true;
     try {
       const input = {
+        tripType: (this.isOpenTrip ? 'OPEN' : 'STANDARD') as 'STANDARD' | 'OPEN',
         tripDate: this.tripDate,
         vehicleId: this.selectedVehicleId,
         driverId: this.selectedDriverId,
@@ -898,14 +945,20 @@ export class CreateTripComponent implements OnInit {
         supervisorId: this.selectedSupervisorId,
         vendorDeliveries: this.deliveryStops.map(({ key: _key, ...stop }) => stop),
       };
-      if (this.editTripId) {
-        await this.tripApi.updateTrip(this.editTripId, input, this.formOptions);
-      } else {
-        await this.tripApi.insertTrip(input, this.formOptions);
-      }
+      const saved = this.editTripId
+        ? await this.tripApi.updateTrip(this.editTripId, input, this.formOptions)
+        : await this.tripApi.insertTrip(input, this.formOptions);
       if (typeof window !== 'undefined') window.sessionStorage.removeItem(this.draftStorageKey);
-      await this.router.navigateByUrl('/people-logistics/trips', {
-        state: { successMessage: this.editTripId ? 'Trip updated successfully.' : 'Trip created successfully.' }
+      const targetTripId = String(saved['_demoId'] ?? this.editTripId);
+      const targetUrl = this.isOpenTrip && targetTripId
+        ? `/people-logistics/trips/deliveries/${targetTripId}`
+        : '/people-logistics/trips';
+      await this.router.navigateByUrl(targetUrl, {
+        state: {
+          successMessage: this.editTripId
+            ? 'Trip updated successfully.'
+            : (this.isOpenTrip ? 'Open trip submitted and completed.' : 'Trip created successfully.')
+        }
       });
     } catch (error) {
       this.errorMessage = error instanceof Error
