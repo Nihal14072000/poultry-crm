@@ -2,6 +2,7 @@ import { Injectable } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import {
   CreateTripInput,
+  isBroilerOrderTypeName,
   TripLineInput,
   TripRecord,
   TripSummary,
@@ -98,15 +99,20 @@ export class TripService {
     if (existingTrip && !['Assigned', 'In transit', 'Completed'].includes(String(existingTrip['status'] ?? ''))) {
       throw new Error('Trip assignments can only be edited while the trip is Assigned, In transit, or Completed.');
     }
-    const vehicle = vehicles.records.find((record) => String(record['_demoId'] ?? '') === input.vehicleId);
-    if (!vehicle || !this.rolePermissions.canAccessRecord('vehicles', vehicle) ||
-      String(vehicle['status'] ?? '').toLowerCase() !== 'active') {
+    const isOpenTrip = input.tripType === 'OPEN';
+    const vehicle = input.vehicleId
+      ? vehicles.records.find((record) => String(record['_demoId'] ?? '') === input.vehicleId)
+      : undefined;
+    if ((input.vehicleId || !isOpenTrip) && (!vehicle || !this.rolePermissions.canAccessRecord('vehicles', vehicle) ||
+      String(vehicle['status'] ?? '').toLowerCase() !== 'active')) {
       throw new Error('Choose an active vehicle you are allowed to use.');
     }
 
-    const driver = employees.records.find((record) => String(record['_demoId'] ?? '') === input.driverId);
-    if (!driver || !this.rolePermissions.canAccessRecord('employees', driver) ||
-      String(driver['status'] ?? '').toLowerCase() !== 'active' || !this.isDriver(driver)) {
+    const driver = input.driverId
+      ? employees.records.find((record) => String(record['_demoId'] ?? '') === input.driverId)
+      : undefined;
+    if ((input.driverId || !isOpenTrip) && (!driver || !this.rolePermissions.canAccessRecord('employees', driver) ||
+      String(driver['status'] ?? '').toLowerCase() !== 'active' || !this.isDriver(driver))) {
       throw new Error('Choose an active driver employee you are allowed to use.');
     }
 
@@ -116,10 +122,10 @@ export class TripService {
       const status = String(t['status'] ?? '').toLowerCase();
       return status !== 'completed' && status !== 'deleted';
     });
-    if (activeTrips.some((t) => String(t['driverId'] ?? '') === input.driverId)) {
+    if (!isOpenTrip && input.driverId && activeTrips.some((t) => String(t['driverId'] ?? '') === input.driverId)) {
       throw new Error('The selected driver is already assigned to an active trip.');
     }
-    if (input.supervisorId && activeTrips.some((t) => String(t['supervisorId'] ?? '') === input.supervisorId)) {
+    if (!isOpenTrip && input.supervisorId && activeTrips.some((t) => String(t['supervisorId'] ?? '') === input.supervisorId)) {
       throw new Error('The selected supervisor is already assigned to an active trip.');
     }
 
@@ -132,7 +138,7 @@ export class TripService {
       throw new Error('Configure active feed products with one consistent unit before creating a trip.');
     }
     const feedUnit = feedUnits[0];
-    this.validateTripInput(input);
+    this.validateTripInput(input, isOpenTrip);
 
     if (!Array.isArray(input.vendorPickups) || !input.vendorPickups.length) {
       throw new Error('Add at least one supplier pickup.');
@@ -167,7 +173,9 @@ export class TripService {
     if (![totalBroiler, totalCulls, totalFeed].every(Number.isFinite)) {
       throw new Error('Pickup quantities and totals exceed the supported range.');
     }
-    this.validateCapacity(vehicle, totalBirds);
+    if (vehicle) {
+      this.validateCapacity(vehicle, totalBirds);
+    }
 
     const vendorDeliveries = this.validateVendorDeliveries(input.vendorDeliveries ?? [], vendorDestinations.records, feedUnit);
     const supervisorEmail = String(input.supervisorEmail ?? existingTrip?.['supervisorEmail'] ?? '').trim().toLowerCase();
@@ -186,14 +194,15 @@ export class TripService {
     const firstPickup = vendorPickups[0];
     const tripRecord: Record<string, string | number> = {
       tripNumber: String(existingTrip?.['tripNumber'] ?? this.nextTripNumber(trips.records)),
+      tripType: isOpenTrip ? 'OPEN' : 'STANDARD',
       tripDate: input.tripDate,
-      vehicleId: input.vehicleId,
-      vehicleName: String(vehicle['vehicle'] ?? ''),
-      vehicleType: String(vehicle['type'] ?? ''),
-      vehicleCapacityKg: Number(vehicle['capacityKg'] ?? 0),
-      driverId: input.driverId,
-      driverName: String(driver['name'] ?? ''),
-      route: input.route.trim(),
+      vehicleId: input.vehicleId || '',
+      vehicleName: String(vehicle?.['vehicle'] ?? ''),
+      vehicleType: String(vehicle?.['type'] ?? ''),
+      vehicleCapacityKg: Number(vehicle?.['capacityKg'] ?? 0),
+      driverId: input.driverId || '',
+      driverName: String(driver?.['name'] ?? ''),
+      route: String(input.route ?? '').trim(),
       supervisorEmail,
       supervisorName: String(users.records.find((record) => String(record['email'] ?? '').trim().toLowerCase() === supervisorEmail)?.['name'] ?? ''),
       vendorDeliveries: JSON.stringify(vendorDeliveries),
@@ -205,7 +214,7 @@ export class TripService {
       vendorNames: vendorPickups.map((pickup) => pickup.vendorName).join(', '),
       vendorCount: vendorPickups.length,
       vendorPickups: JSON.stringify(vendorPickups),
-      location: String(vehicle['location'] ?? ''),
+      location: String(vehicle?.['location'] ?? ''),
       broilerQuantity: totalBroiler,
       broilerRate: firstPickup.broiler.rate,
       broilerTotal: this.sum(vendorPickups.map((pickup) => pickup.broiler.total)),
@@ -221,7 +230,7 @@ export class TripService {
       totalFeed,
       totalBirds,
       grandTotal,
-      status: String(existingTrip?.['status'] ?? 'Assigned'),
+      status: isOpenTrip ? 'Completed' : String(existingTrip?.['status'] ?? 'Assigned'),
       createdBy: String(existingTrip?.['createdBy'] ?? updatedBy),
       createdAt: String(existingTrip?.['createdAt'] ?? now),
       updatedBy,
@@ -295,7 +304,7 @@ export class TripService {
   private broilerOrderTypeIds(data: TripDeliveryData): Set<number> {
     return new Set(
       (data.orderTypes ?? [])
-        .filter((ot) => ot.name.trim().toLowerCase().includes('broiler'))
+        .filter((ot) => isBroilerOrderTypeName(ot.name))
         .map((ot) => Number(ot.id))
     );
   }
@@ -772,12 +781,12 @@ export class TripService {
     });
   }
 
-  private validateTripInput(input: CreateTripInput): void {
+  private validateTripInput(input: CreateTripInput, isOpenTrip = false): void {
     if (!isValidDateOnly(input.tripDate)) {
       throw new Error('Enter a valid trip date.');
     }
     const route = typeof input.route === 'string' ? input.route.trim() : '';
-    if (!route || route.length > 120) {
+    if ((!isOpenTrip && !route) || route.length > 120) {
       throw new Error('Enter a route name of 120 characters or fewer.');
     }
   }

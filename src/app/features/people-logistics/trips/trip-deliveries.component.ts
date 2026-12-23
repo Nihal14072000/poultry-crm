@@ -5,7 +5,7 @@ import { Component, HostListener, OnInit } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { TripRecord, TripVendorPickup, TRIP_WEIGHT_RECONCILIATION_TOLERANCE_KG } from '../../../common/models/trip.model';
+import { isBroilerOrderTypeName, TripRecord, TripVendorPickup, TRIP_WEIGHT_RECONCILIATION_TOLERANCE_KG } from '../../../common/models/trip.model';
 import { TripService } from '../../../common/services/trip.service';
 import { SessionAuthService } from '../../../common/services/session-auth.service';
 import { RolePermissionService } from '../../../common/services/role-permission.service';
@@ -330,7 +330,7 @@ export class TripDeliveriesComponent implements OnInit {
   number(value: unknown): number { const parsed = Number(value ?? 0); return Number.isFinite(parsed) ? parsed : 0; }
   usesQuantityAsWeight(name: string | undefined): boolean {
     const normalized = String(name ?? '').trim().toLowerCase();
-    return !!normalized && normalized !== 'broiler';
+    return !!normalized && !isBroilerOrderTypeName(normalized);
   }
   syncLineWeight(line: { name: string; quantity: number | null; weight: number | null }): void {
     if (this.usesQuantityAsWeight(line.name)) {
@@ -412,17 +412,27 @@ export class TripDeliveriesComponent implements OnInit {
       this.error = e instanceof Error ? e.message : 'Vendor stop could not be added.';
     } finally { this.saving = false; }
   }
+  private get isBookerOrSalesManager(): boolean {
+    return ['Booker', 'Sales Manager'].includes(this.auth.currentUser?.role ?? '');
+  }
+  get isOpenTrip(): boolean {
+    return String(this.trip?.['tripType'] ?? '').toUpperCase() === 'OPEN';
+  }
   get canViewPickupFinancials(): boolean {
+    if (this.isOpenTrip && this.isBookerOrSalesManager) return true;
     return !['Booker', 'Supervisor'].includes(this.auth.currentUser?.role ?? '');
   }
   get canViewHeaderSales(): boolean {
-    return ['Organization Admin', 'Supervisor'].includes(this.auth.currentUser?.role ?? '');
+    return ['Organization Admin', 'Supervisor'].includes(this.auth.currentUser?.role ?? '') ||
+      (this.isOpenTrip && this.isBookerOrSalesManager);
   }
   get canViewActualSales(): boolean {
-    return ['Organization Admin', 'Supervisor', 'Labour'].includes(this.auth.currentUser?.role ?? '');
+    return ['Organization Admin', 'Supervisor', 'Labour'].includes(this.auth.currentUser?.role ?? '') ||
+      (this.isOpenTrip && this.isBookerOrSalesManager);
   }
   get canViewDestinationRates(): boolean {
-    return this.auth.currentUser?.role === 'Organization Admin';
+    return this.auth.currentUser?.role === 'Organization Admin' ||
+      (this.isOpenTrip && this.isBookerOrSalesManager);
   }
   get canEditActualRates(): boolean {
     return this.auth.currentUser?.role === 'Organization Admin';
@@ -845,7 +855,7 @@ export class TripDeliveriesComponent implements OnInit {
   }
 
   private isBroilerOrderType(orderTypeId: number): boolean {
-    return (this.orderTypeNames.get(Number(orderTypeId)) ?? '').trim().toLowerCase().includes('broiler');
+    return isBroilerOrderTypeName(this.orderTypeNames.get(Number(orderTypeId)));
   }
 
   private destinationPlannedBirdQty(destination: TripRecord): number {
@@ -1111,7 +1121,7 @@ export class TripDeliveriesComponent implements OnInit {
       const lines = this.parseOrderLines(receipt['orderLines']);
       if (lines.length) {
         for (const line of lines) {
-          if (this.orderTypeName(line.orderTypeId).trim().toLowerCase() !== 'broiler') continue;
+          if (!isBroilerOrderTypeName(this.orderTypeName(line.orderTypeId))) continue;
           totalCost += line.total;
           totalWeight += line.weight;
         }
@@ -1131,7 +1141,7 @@ export class TripDeliveriesComponent implements OnInit {
       const lines = this.parseOrderLines(delivery['orderLines']);
       if (lines.length) {
         for (const line of lines) {
-          if (this.orderTypeName(line.orderTypeId).trim().toLowerCase() !== 'broiler') continue;
+          if (!isBroilerOrderTypeName(this.orderTypeName(line.orderTypeId))) continue;
           totalSales += line.total;
           totalWeight += line.weight;
         }

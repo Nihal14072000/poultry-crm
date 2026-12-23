@@ -88,3 +88,6 @@ select:focus,input:focus { border-color: #a3c793; box-shadow: 0 0 0 2px rgba(163
   .summary-grid .grand-total { grid-column: span 2; }
 }
 .destination-meta { margin: -3px 14px 10px; }
+.open-trip-checkbox { align-items: center; color: #334239; cursor: pointer; display: inline-flex; flex-direction: row; font-size: 11px; font-weight: 600; gap: 7px; margin-left: auto; white-space: nowrap; }
+.open-trip-checkbox input[type='checkbox'] { accent-color: #315f45; cursor: pointer; flex: 0 0 auto; height: 15px; padding: 0; width: 15px; }
+.open-trip-checkbox input[type='checkbox']:disabled { cursor: not-allowed; opacity: .6; }

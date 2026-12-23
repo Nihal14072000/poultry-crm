@@ -81,11 +81,11 @@ export const roleVisibility: Record<string, RoleVisibility> = {
     }
   },
   'Sales Manager': {
-    resources: ['dashboard', 'customers', 'quotations', 'orders', 'sales', 'dispatch', 'leads', 'opportunities', 'follow-ups', 'complaints', 'products', 'receivables', 'suppliers', 'vendor-destinations', 'vehicles', 'employees', 'trips', 'documents', 'notifications', 'reports', 'analytics'],
+    resources: ['dashboard', 'customers', 'quotations', 'orders', 'sales', 'dispatch', 'leads', 'opportunities', 'follow-ups', 'complaints', 'products', 'receivables', 'suppliers', 'vendor-destinations', 'vehicles', 'employees', 'trips', 'deliveries', 'payments', 'expenses', 'documents', 'notifications', 'reports', 'analytics'],
     actions: {
-      create: ['customers', 'quotations', 'orders', 'sales', 'dispatch', 'trips', 'vendor-destinations', 'leads', 'opportunities', 'follow-ups', 'complaints'],
-      update: ['customers', 'quotations', 'orders', 'sales', 'dispatch', 'trips', 'vendor-destinations', 'leads', 'opportunities', 'follow-ups', 'complaints'],
-      delete: ['trips'],
+      create: ['customers', 'quotations', 'orders', 'sales', 'dispatch', 'trips', 'payments', 'expenses', 'suppliers', 'vendor-destinations', 'vehicles', 'employees', 'leads', 'opportunities', 'follow-ups', 'complaints'],
+      update: ['customers', 'quotations', 'orders', 'sales', 'dispatch', 'trips', 'payments', 'expenses', 'employees', 'vehicles', 'suppliers', 'vendor-destinations', 'leads', 'opportunities', 'follow-ups', 'complaints'],
+      delete: ['trips', 'employees', 'vehicles', 'suppliers', 'vendor-destinations'],
       transition: ['quotations', 'orders', 'sales', 'dispatch', 'trips', 'leads', 'opportunities', 'follow-ups', 'complaints'],
       approve: ['orders', 'sales']
     }
@@ -188,7 +188,7 @@ export const roleVisibility: Record<string, RoleVisibility> = {
   Authenticated: { resources: allScreens, actions: { create: ['employees'] } },
 };
 
-export const recordScopeBypassRoles = ['Organization Admin', 'Owner', 'Super Admin', 'Booker'];
+export const recordScopeBypassRoles = ['Organization Admin', 'Owner', 'Super Admin', 'Booker', 'Sales Manager'];
 
 const employeeRoles: Record<string, string> = {
   DRIVER: 'Driver',

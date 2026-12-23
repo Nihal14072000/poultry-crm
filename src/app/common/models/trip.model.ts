@@ -1,5 +1,10 @@
 export const TRIP_WEIGHT_RECONCILIATION_TOLERANCE_KG = 1;
 
+export function isBroilerOrderTypeName(name: unknown): boolean {
+  const normalized = String(name ?? '').trim().toLowerCase();
+  return normalized.includes('broiler') || normalized.includes('boiler');
+}
+
 export interface TripLineInput {
   quantity: number | null;
   weight?: number | null;
@@ -7,6 +12,7 @@ export interface TripLineInput {
 }
 
 export interface CreateTripInput {
+  tripType?: 'STANDARD' | 'OPEN';
   tripDate: string;
   vehicleId: string;
   driverId: string;

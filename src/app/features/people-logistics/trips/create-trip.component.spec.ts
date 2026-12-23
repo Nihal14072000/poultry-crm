@@ -3,6 +3,7 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { DirectoryService } from '../../../common/services/directory.service';
 import { RolePermissionService } from '../../../common/services/role-permission.service';
 import { SessionAuthService } from '../../../common/services/session-auth.service';
+import { TenantConfigService } from '../../../common/services/tenant-config.service';
 import { TripApiService, TripFormOptions } from '../../../common/services/trip-api.service';
 import { CreateTripComponent } from './create-trip.component';
 
@@ -128,5 +129,73 @@ describe('CreateTripComponent draft persistence', () => {
 
     expect(component.availableDeliveryVendors({ key: 1, vendorDestinationId: '', broilerQuantity: null, broilerWeight: null, broilerRate: null, cullsQuantity: null, cullsWeight: null, cullsRate: null, feedQuantity: null, feedWeight: null, feedRate: null }).map((vendor) => vendor['name']))
       .toEqual(['alpha', 'Bravo', 'Charlie']);
+  });
+
+  it('allows Booker to enter all rates and submit Open Trip without vehicle, driver, labour, supervisor, or route', async () => {
+    tripApi = jasmine.createSpyObj<TripApiService>('TripApiService', ['getFormOptions', 'getTripDetails', 'insertTrip']);
+    tripApi.getFormOptions.and.resolveTo({
+      ...options,
+      suppliers: [{ _demoId: '31', name: 'Supplier 1', status: 'Active' }],
+      deliveryVendors: [{ _demoId: '51', name: 'Buyer 1', status: 'Active' }]
+    });
+    tripApi.insertTrip.and.resolveTo({ _demoId: '88', tripType: 'OPEN', status: 'Completed' });
+    Object.defineProperty(auth, 'currentUser', {
+      get: () => ({ id: 7, email: 'booker@example.test', role: 'Booker' })
+    });
+    const tenantConfig = jasmine.createSpyObj<TenantConfigService>('TenantConfigService', ['isFeatureEnabled', 'ensureLoaded']);
+    tenantConfig.isFeatureEnabled.and.callFake((key: string) => key === 'open_trips_enabled');
+    tenantConfig.ensureLoaded.and.resolveTo({ open_trips_enabled: true });
+
+    const component = new CreateTripComponent(directories, tripApi, route, router, permissions, auth, tenantConfig);
+    await component.ngOnInit();
+
+    expect(component.openTripsEnabled).toBeTrue();
+    expect(component.canViewPickupFinancials).toBeFalse();
+    expect(component.canViewDestinationRates).toBeFalse();
+
+    component.setTripType('OPEN');
+    expect(component.isOpenTrip).toBeTrue();
+    expect(component.canViewPickupFinancials).toBeTrue();
+    expect(component.canViewDestinationRates).toBeTrue();
+
+    component.tripDate = '2026-12-23';
+    component.vendorPickups[0].vendorId = '31';
+    component.vendorPickups[0].lines[0] = { key: 1, orderTypeId: 1, quantity: 100, weight: 200, rate: 105 };
+    component.syncPickupKinds(component.vendorPickups[0]);
+    component.deliveryStops[0].vendorDestinationId = '51';
+    component.deliveryStops[0].lines[0] = { key: 1, orderTypeId: 1, quantity: 100, weight: 200, rate: 120 };
+    component.syncDeliveryKinds(component.deliveryStops[0]);
+
+    await component.submitTrip();
+
+    expect(tripApi.insertTrip).toHaveBeenCalledWith(
+      jasmine.objectContaining({
+        tripType: 'OPEN',
+        vehicleId: '',
+        driverId: '',
+        labourId: '',
+        supervisorId: '',
+        route: ''
+      }),
+      jasmine.anything()
+    );
+    expect(router.navigateByUrl).toHaveBeenCalledWith(
+      '/people-logistics/trips/deliveries/88',
+      jasmine.anything()
+    );
+  });
+
+  it('shows weight input when order type is spelled Boiler as well as Broiler', async () => {
+    tripApi.getFormOptions.and.resolveTo({
+      ...options,
+      orderTypes: [{ id: 10, name: 'Boiler' }, { id: 11, name: 'Culls' }]
+    });
+    const component = new CreateTripComponent(directories, tripApi, route, router, permissions, auth);
+    await component.ngOnInit();
+
+    expect(component.isBroilerOrderTypeId(10)).toBeTrue();
+    expect(component.usesQuantityAsWeightOrderTypeId(10)).toBeFalse();
+    expect(component.isBroilerOrderTypeId(11)).toBeFalse();
+    expect(component.usesQuantityAsWeightOrderTypeId(11)).toBeTrue();
   });
 });
