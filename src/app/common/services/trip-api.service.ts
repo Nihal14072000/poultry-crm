@@ -164,6 +164,57 @@ export interface TripDetailsResponse {
   deliveryEntries: TripRecord[];
 }
 
+export interface CollidingTripSummary {
+  tripId: number;
+  tripNumber?: string | null;
+  tripDate?: string | null;
+}
+
+export interface PartyMergePreviewResponse {
+  partyType: string;
+  sourcePartyId: number;
+  sourcePartyName: string;
+  sourceContact?: string | null;
+  sourceLocation?: string | null;
+  sourceOutstanding?: number | null;
+  targetPartyId: number;
+  targetPartyName: string;
+  targetContact?: string | null;
+  targetLocation?: string | null;
+  targetOutstanding?: number | null;
+  plannedRelationsToMigrate: number;
+  actualRecordsToMigrate: number;
+  ordersToMigrate: number;
+  paymentsToMigrate: number;
+  expensesToMigrate: number;
+  settlementsToMigrate: number;
+  invoicesToMigrate: number;
+  layerTransactionsToMigrate: number;
+  collidingTripsCount: number;
+  collidingTrips: CollidingTripSummary[];
+  collidingOrdersToSoftDelete: number;
+  collidingPaymentsToSoftDelete: number;
+}
+
+export interface PartyMergeExecuteResponse {
+  partyType: string;
+  sourcePartyId: number;
+  sourcePartyName: string;
+  targetPartyId: number;
+  targetPartyName: string;
+  preservedOutstanding?: number | null;
+  collidingTripsHandled: number;
+  migratedTripRelations: number;
+  migratedOrders: number;
+  migratedActualRecords: number;
+  migratedPayments: number;
+  migratedExpenses: number;
+  migratedSettlements: number;
+  migratedInvoices: number;
+  migratedLayerTransactions: number;
+  softDeletedCollidingRecords: number;
+}
+
 export interface PartyDirectoryRecord {
   [key: string]: string | number | boolean | null | undefined;
   _demoId: string;
@@ -367,6 +418,34 @@ export class TripApiService {
     const endpoint = type === 'buying' ? 'buying-parties' : 'selling-parties';
     const partyId = this.parseId(id);
     await firstValueFrom(this.http.put(`${this.baseUrl}/${endpoint}/${partyId}`, { ...party, id: partyId }));
+  }
+
+  async previewPartyMerge(
+    type: 'buying' | 'selling',
+    sourcePartyId: number,
+    targetPartyId: number
+  ): Promise<PartyMergePreviewResponse> {
+    const endpoint = type === 'buying' ? 'buying-parties' : 'selling-parties';
+    return await firstValueFrom(
+      this.http.post<PartyMergePreviewResponse>(`${this.baseUrl}/${endpoint}/merge/preview`, {
+        sourcePartyId,
+        targetPartyId
+      })
+    );
+  }
+
+  async mergeParties(
+    type: 'buying' | 'selling',
+    sourcePartyId: number,
+    targetPartyId: number
+  ): Promise<PartyMergeExecuteResponse> {
+    const endpoint = type === 'buying' ? 'buying-parties' : 'selling-parties';
+    return await firstValueFrom(
+      this.http.post<PartyMergeExecuteResponse>(`${this.baseUrl}/${endpoint}/merge`, {
+        sourcePartyId,
+        targetPartyId
+      })
+    );
   }
 
   async getTripsPage(page = 0, size = 10): Promise<{
