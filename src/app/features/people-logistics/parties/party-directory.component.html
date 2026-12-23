@@ -7,6 +7,7 @@
     </div>
     <div class="heading-actions">
       <button class="button button-secondary" type="button" (click)="loadParties()" [disabled]="loading">↻ Refresh</button>
+      @if (canMerge) { <button class="button button-secondary" type="button" (click)="openMerge()">⇄ Merge parties</button> }
       @if (canCreate) { <button class="button button-primary" type="button" (click)="openCreate()">＋ Add party</button> }
     </div>
   </div>
@@ -127,6 +128,111 @@
           <button class="button button-secondary" type="button" (click)="cancelDelete()" [disabled]="saving">Cancel</button>
           <button class="button button-danger" type="button" (click)="deleteParty()" [disabled]="saving">{{ saving ? 'Deleting…' : 'Delete party' }}</button>
         </div>
+      </section>
+    </div>
+  }
+
+  @if (mergeOpen) {
+    <div class="merge-modal-backdrop" (click)="closeMerge()">
+      <section class="merge-modal-card" role="dialog" aria-modal="true" aria-labelledby="merge-parties-title" (click)="$event.stopPropagation()">
+        <header class="merge-modal-header">
+          <div>
+            <h2 id="merge-parties-title">Merge duplicate {{ partyType === 'buying' ? 'buying' : 'selling' }} parties</h2>
+            <p class="merge-modal-subtitle">Move all non-colliding records from the source party into the target party and archive the source.</p>
+          </div>
+          <button type="button" class="button button-secondary merge-close-btn" (click)="closeMerge()" [disabled]="mergeSubmitting" aria-label="Close merge dialog">✕</button>
+        </header>
+
+        <div class="merge-modal-body">
+          @if (mergeLoadingParties) {
+            <p class="merge-muted">Loading active parties...</p>
+          } @else {
+            <div class="merge-selectors-grid">
+              <div class="merge-party-box" [class.is-target]="mergeKeep === 'A'">
+                <label class="merge-field-label" for="merge-party-a">Party 1</label>
+                <select id="merge-party-a" class="merge-select" [value]="mergePartyAId ?? ''" (change)="onSelectMergePartyA($event)" [disabled]="mergeSubmitting">
+                  <option value="">Select first party...</option>
+                  @for (party of mergePartiesList; track party.id) {
+                    <option [value]="party.id">{{ party.name }} ({{ party.location || 'No location' }})</option>
+                  }
+                </select>
+                <label class="merge-radio-row">
+                  <input type="radio" name="mergeKeepTarget" [checked]="mergeKeep === 'A'" (change)="setMergeKeep('A')" [disabled]="mergeSubmitting" />
+                  <span>Keep Party 1 as Target (merge Party 2 → Party 1)</span>
+                </label>
+              </div>
+
+              <div class="merge-party-box" [class.is-target]="mergeKeep === 'B'">
+                <label class="merge-field-label" for="merge-party-b">Party 2</label>
+                <select id="merge-party-b" class="merge-select" [value]="mergePartyBId ?? ''" (change)="onSelectMergePartyB($event)" [disabled]="mergeSubmitting">
+                  <option value="">Select second party...</option>
+                  @for (party of mergePartiesList; track party.id) {
+                    <option [value]="party.id">{{ party.name }} ({{ party.location || 'No location' }})</option>
+                  }
+                </select>
+                <label class="merge-radio-row">
+                  <input type="radio" name="mergeKeepTarget" [checked]="mergeKeep === 'B'" (change)="setMergeKeep('B')" [disabled]="mergeSubmitting" />
+                  <span>Keep Party 2 as Target (merge Party 1 → Party 2)</span>
+                </label>
+              </div>
+            </div>
+          }
+
+          @if (mergeError) {
+            <div class="merge-alert merge-alert-error" role="alert">{{ mergeError }}</div>
+          }
+
+          @if (mergePreviewLoading) {
+            <p class="merge-muted">Calculating merge preview...</p>
+          }
+
+          @if (mergePreview; as preview) {
+            <div class="merge-direction-banner">
+              <strong>Source (will be archived):</strong> {{ preview.sourcePartyName }}
+              <span class="merge-arrow">→</span>
+              <strong>Target (will stay active):</strong> {{ preview.targetPartyName }}
+            </div>
+
+            <div class="merge-outstanding-note">
+              <strong>Preserved Target Outstanding:</strong> ₹{{ formatAmount(preview.targetOutstanding) }}
+              <span class="merge-muted">(Source outstanding ₹{{ formatAmount(preview.sourceOutstanding) }} is discarded, per merge rules.)</span>
+            </div>
+
+            <div class="merge-stats-grid">
+              <div class="merge-stat"><span>Planned trip links</span><strong>{{ preview.plannedRelationsToMigrate }}</strong></div>
+              <div class="merge-stat"><span>Actual {{ partyType === 'buying' ? 'pickups' : 'deliveries' }}</span><strong>{{ preview.actualRecordsToMigrate }}</strong></div>
+              <div class="merge-stat"><span>Orders</span><strong>{{ preview.ordersToMigrate }}</strong></div>
+              <div class="merge-stat"><span>Payments</span><strong>{{ preview.paymentsToMigrate }}</strong></div>
+              <div class="merge-stat"><span>Expenses</span><strong>{{ preview.expensesToMigrate }}</strong></div>
+              <div class="merge-stat"><span>Settlements</span><strong>{{ preview.settlementsToMigrate }}</strong></div>
+              <div class="merge-stat"><span>Invoices</span><strong>{{ preview.invoicesToMigrate }}</strong></div>
+              <div class="merge-stat"><span>Layer / Accounting</span><strong>{{ preview.layerTransactionsToMigrate }}</strong></div>
+            </div>
+
+            @if (preview.collidingTripsCount > 0) {
+              <div class="merge-alert merge-alert-warning">
+                <strong>{{ preview.collidingTripsCount }} colliding trip(s) found</strong> — both parties already appear on these trips. Target's records will be kept and Source's duplicate records ({{ preview.collidingOrdersToSoftDelete }} order(s), {{ preview.collidingPaymentsToSoftDelete }} payment(s)) will be soft-deleted:
+                <ul class="merge-collision-list">
+                  @for (trip of preview.collidingTrips.slice(0, 10); track trip.tripId) {
+                    <li>{{ trip.tripNumber || ('Trip #' + trip.tripId) }} @if (trip.tripDate) { · {{ trip.tripDate }} }</li>
+                  }
+                  @if (preview.collidingTrips.length > 10) {
+                    <li>...and {{ preview.collidingTrips.length - 10 }} more trip(s)</li>
+                  }
+                </ul>
+              </div>
+            } @else {
+              <p class="merge-muted">No same-trip collisions detected between these two parties.</p>
+            }
+          }
+        </div>
+
+        <footer class="merge-modal-footer">
+          <button type="button" class="button button-secondary" (click)="closeMerge()" [disabled]="mergeSubmitting">Cancel</button>
+          <button type="button" class="button button-primary" (click)="confirmMerge()" [disabled]="!canSubmitMerge">
+            {{ mergeSubmitting ? 'Merging...' : 'Confirm merge' }}
+          </button>
+        </footer>
       </section>
     </div>
   }
