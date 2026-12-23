@@ -353,7 +353,8 @@ export class TripDeliveriesComponent implements OnInit {
     return this.rolePermissions.can('deliveries', 'transition') && String(this.trip?.['status'] ?? '') === 'Assigned';
   }
   get canReopenTrip(): boolean {
-    return this.auth.currentUser?.role === 'Organization Admin' &&
+    const role = this.auth.currentUser?.role ?? '';
+    return ['Organization Admin', 'Booker', 'Sales Manager'].includes(role) &&
       this.canUpdateTrip &&
       ['Completed', 'Pending reconciliation'].includes(String(this.trip?.['status'] ?? ''));
   }

@@ -448,6 +448,22 @@ export class TripApiService {
     );
   }
 
+  async getPartyLedgerPdfBlob(
+    type: 'buying' | 'selling',
+    partyId: number | string,
+    fromDate: string,
+    toDate: string
+  ): Promise<Blob> {
+    const endpoint = type === 'buying' ? 'buying-parties' : 'selling-parties';
+    const id = this.parseId(String(partyId));
+    return await firstValueFrom(
+      this.http.get(`${this.baseUrl}/${endpoint}/${id}/ledger/pdf`, {
+        params: { fromDate, toDate },
+        responseType: 'blob'
+      })
+    );
+  }
+
   async getTripsPage(page = 0, size = 10): Promise<{
     items: TripRecord[];
     page: number;

@@ -654,8 +654,9 @@ export class TripService {
   }
 
   async reopenTrip(tripId: string): Promise<void> {
-    if (this.auth.currentUser?.role !== 'Organization Admin' || !this.rolePermissions.can('trips', 'update')) {
-      throw new Error('Only Organization Admins can reopen a trip.');
+    const role = this.auth.currentUser?.role ?? '';
+    if (!['Organization Admin', 'Booker', 'Sales Manager'].includes(role) || !this.rolePermissions.can('trips', 'update')) {
+      throw new Error('Only Organization Admins or Bookers can reopen a trip.');
     }
     const data = await this.getDeliveryData(tripId);
     if (!['Completed', 'Pending reconciliation'].includes(String(data.trip['status'] ?? ''))) {

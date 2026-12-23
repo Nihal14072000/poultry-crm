@@ -11,7 +11,28 @@
         <h1>{{ party.name }}</h1>
         <p>{{ party.contact || 'No contact provided' }} · {{ party.location || 'No location provided' }}</p>
       </div>
+      @if (ledgerPdfEnabled) {
+        <div class="ledger-controls" aria-label="Generate ledger PDF">
+          <label class="ledger-date-field">
+            <span>From</span>
+            <input type="date" [(ngModel)]="ledgerFromDate" [disabled]="ledgerPdfLoading" aria-label="Ledger from date" />
+          </label>
+          <label class="ledger-date-field">
+            <span>To</span>
+            <input type="date" [(ngModel)]="ledgerToDate" [disabled]="ledgerPdfLoading" aria-label="Ledger to date" />
+          </label>
+          <button type="button" class="ledger-btn ledger-btn-secondary" (click)="viewLedgerPdf()" [disabled]="ledgerPdfLoading">
+            {{ ledgerPdfLoading ? 'Generating...' : 'View Ledger PDF' }}
+          </button>
+          <button type="button" class="ledger-btn ledger-btn-primary" (click)="downloadLedgerPdf()" [disabled]="ledgerPdfLoading">
+            Download PDF
+          </button>
+        </div>
+      }
     </header>
+    @if (ledgerPdfError) {
+      <div class="ledger-error" role="alert">{{ ledgerPdfError }}</div>
+    }
 
     <section class="metrics" aria-label="Party financial summary">
       <article><span>Outstanding</span><strong>{{ (party.outstanding ?? 0) | currency:'INR':'symbol':'1.2-2':'en-IN' }}</strong></article>
@@ -72,6 +93,29 @@
           </table>
         </div>
       </section>
+    }
+
+    @if (ledgerPdfModalOpen) {
+      <div class="ledger-modal-backdrop" (click)="closeLedgerModal()">
+        <section class="ledger-modal-card" role="dialog" aria-modal="true" aria-labelledby="ledger-pdf-title" (click)="$event.stopPropagation()">
+          <header class="ledger-modal-header">
+            <div>
+              <h2 id="ledger-pdf-title">{{ ledgerReportTitle }} — {{ party.name }}</h2>
+              <p>{{ ledgerFromDate }} to {{ ledgerToDate }}</p>
+            </div>
+            <div class="ledger-modal-actions">
+              <button type="button" class="ledger-btn ledger-btn-secondary" (click)="openLedgerPdfInNewTab()">Open in tab</button>
+              <button type="button" class="ledger-btn ledger-btn-primary" (click)="downloadCurrentLedgerPdf()">Download</button>
+              <button type="button" class="ledger-btn ledger-btn-secondary" (click)="closeLedgerModal()" aria-label="Close PDF preview">✕</button>
+            </div>
+          </header>
+          <div class="ledger-modal-body">
+            @if (ledgerPdfSafeUrl) {
+              <iframe [src]="ledgerPdfSafeUrl" title="Party Ledger Report PDF"></iframe>
+            }
+          </div>
+        </section>
+      </div>
     }
   }
 </section>
