@@ -8,6 +8,26 @@ export type PaymentMethod = 'BANK_TRANSFER' | 'CASH' | 'CHEQUE' | 'UPI' | 'CARD'
 export type PaymentStatus = 'PENDING' | 'COMPLETED' | 'FAILED' | 'VOID';
 export interface FinanceRecord { [key: string]: unknown; }
 
+export interface TradeRegisterRow {
+  date: string | null;
+  partyId: number | null;
+  partyName: string;
+  orderType: string;
+  qty: number | null;
+  weight: number | null;
+  rate: number | null;
+  amount: number | null;
+}
+
+export interface TradeRegisterPage {
+  items: TradeRegisterRow[];
+  page: number;
+  size: number;
+  totalElements: number;
+  totalPages: number;
+  totalAmount: number;
+}
+
 export interface PaymentInput {
   paymentType: PaymentType;
   partyId: number;
@@ -36,6 +56,7 @@ export class FinanceApiService {
     status?: string;
     paymentType?: string;
     partyId?: string;
+    partyTyp?: 'B' | 'S';
     query?: string;
   } = {}): Promise<{ items: FinanceRecord[]; page: number; size: number; totalElements: number; totalPages: number }> {
     return firstValueFrom(this.http.get<{
@@ -52,6 +73,7 @@ export class FinanceApiService {
         status: filter.status,
         paymentType: filter.paymentType,
         partyId: filter.partyId,
+        partyTyp: filter.partyTyp,
         query: filter.query
       })
     })).then(res => ({
@@ -59,8 +81,15 @@ export class FinanceApiService {
       items: (res.items ?? []).map(row => this.paymentRow(row))
     }));
   }
-  paymentsForParty(partyId: string, partyTyp: 'B' | 'S'): Promise<FinanceRecord[]> {
-    return this.getList(`${this.baseUrl}/payments/retrieve`, { partyId, partyTyp }).then(rows => rows.map(row => this.paymentRow(row)));
+  async paymentsForParty(partyId: string, partyTyp: 'B' | 'S'): Promise<FinanceRecord[]> {
+    const first = await this.paymentsPage({ page: 0, size: 100, partyId, partyTyp });
+    if (first.totalPages <= 1) return first.items;
+    const rest = await Promise.all(
+      Array.from({ length: first.totalPages - 1 }, (_, i) =>
+        this.paymentsPage({ page: i + 1, size: 100, partyId, partyTyp }).then(res => res.items)
+      )
+    );
+    return [first.items, ...rest].flat();
   }
   sumCompletedPaymentsByParty(partyId: string, partyType: 'B' | 'S'): Promise<number> {
     return firstValueFrom(this.http.get<number | string | FinanceRecord>(`${this.baseUrl}/payments/party/sum`, {
@@ -179,5 +208,31 @@ export class FinanceApiService {
 
   private camelCaseRow(row: FinanceRecord): FinanceRecord {
     return Object.fromEntries(Object.entries(row).map(([key, value]) => [key.replace(/_([a-z])/g, (_, letter: string) => letter.toUpperCase()), value]));
+  }
+
+  salesRegisterPage(page = 0, size = 10, fromDate?: string, toDate?: string): Promise<TradeRegisterPage> {
+    return firstValueFrom(
+      this.http.get<TradeRegisterPage>(`${this.baseUrl}/finance/sales-register`, {
+        params: this.params({ page: String(page), size: String(size), fromDate, toDate })
+      })
+    );
+  }
+
+  purchaseRegisterPage(page = 0, size = 10, fromDate?: string, toDate?: string): Promise<TradeRegisterPage> {
+    return firstValueFrom(
+      this.http.get<TradeRegisterPage>(`${this.baseUrl}/finance/purchase-register`, {
+        params: this.params({ page: String(page), size: String(size), fromDate, toDate })
+      })
+    );
+  }
+
+  tradeRegisterPdfBlob(registerType: 'sales' | 'purchase', fromDate: string, toDate: string): Promise<Blob> {
+    const segment = registerType === 'purchase' ? 'purchase-register' : 'sales-register';
+    return firstValueFrom(
+      this.http.get(`${this.baseUrl}/finance/${segment}/pdf`, {
+        params: this.params({ fromDate, toDate }),
+        responseType: 'blob'
+      })
+    );
   }
 }

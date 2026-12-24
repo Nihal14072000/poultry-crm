@@ -122,6 +122,8 @@ export class AppComponent {
         { label: 'Payments', path: '/finance/payments', icon: 'payments' },
         { label: 'Trip payment summary', path: '/finance/trip-summary', icon: 'finance' },
         { label: 'Expenses', path: '/finance/expenses', icon: 'expenses' },
+        { label: 'Sales register', path: '/finance/sales-register', icon: 'sales' },
+        { label: 'Purchase register', path: '/finance/purchase-register', icon: 'orders' },
         { label: 'Profitability', path: '/finance/profitability', icon: 'profitability' }
       ]
     },
@@ -151,7 +153,9 @@ export class AppComponent {
       '/people-logistics/trips',
       '/people-logistics/deliveries',
       '/people-logistics/vehicles',
-      '/finance/trip-summary'
+      '/finance/trip-summary',
+      '/finance/sales-register',
+      '/finance/purchase-register'
     ]);
     return this.navigation
       .filter((group) => (logisticsEnabled || group.label !== 'Logistics') && (layerErpEnabled || group.label !== 'Layer Farm'))
