@@ -1,0 +1,126 @@
+<section class="workspace-page">
+  <div class="page-heading">
+    <div>
+      <div class="eyebrow">FINANCE <span>/</span> {{ title | uppercase }}</div>
+      <h1>{{ title }}</h1>
+      <p>{{ subtitle }}</p>
+    </div>
+    <div class="heading-actions">
+      <button class="button button-secondary" type="button" (click)="viewPdf()" [disabled]="pdfLoading || !hasValidDateRange">
+        {{ pdfLoading ? 'Generating…' : 'View PDF' }}
+      </button>
+      <button class="button button-primary" type="button" (click)="downloadPdf()" [disabled]="pdfLoading || !hasValidDateRange">
+        {{ pdfLoading ? 'Generating…' : 'Download PDF' }}
+      </button>
+      <button class="button button-secondary" type="button" (click)="loadRows()" [disabled]="loading">↻ Refresh</button>
+    </div>
+  </div>
+
+  <div class="directory-card">
+    <div class="directory-toolbar">
+      <div class="date-filter-group">
+        <label class="date-field">
+          <span>From</span>
+          <input type="date" [(ngModel)]="fromDate" required [max]="toDate || null" (change)="applyDateRange()" />
+        </label>
+        <label class="date-field">
+          <span>To</span>
+          <input type="date" [(ngModel)]="toDate" required [min]="fromDate || null" (change)="applyDateRange()" />
+        </label>
+      </div>
+      <div class="toolbar-summary">
+        <span class="total-amount-summary">
+          Total {{ registerType === 'sales' ? 'sales' : 'purchase' }}:
+          <strong>{{ totalAmount | currency:'INR':'symbol':'1.2-2':'en-IN' }}</strong>
+        </span>
+        <span class="record-count"><strong>{{ totalElements }}</strong> {{ totalElements === 1 ? 'record' : 'records' }}</span>
+      </div>
+    </div>
+
+    @if (pdfError) {
+      <div class="inline-alert" role="alert">{{ pdfError }}</div>
+    }
+
+    @if (loading && !rows.length) {
+      <app-party-loading-skeleton variant="directory" />
+    } @else if (errorMessage) {
+      <div class="state-panel error" role="alert"><strong>Unable to load data</strong>{{ errorMessage }}</div>
+    } @else if (!rows.length) {
+      <div class="state-panel empty"><strong>No {{ title.toLowerCase() }} records found</strong><span>No trip {{ registerType === 'sales' ? 'sales' : 'purchases' }} were recorded in the selected date range.</span></div>
+    } @else {
+      <div class="table-scroll">
+        <table class="directory-table">
+          <thead>
+            <tr>
+              <th>DATE</th>
+              <th>PARTY</th>
+              <th>ORDER TYPE</th>
+              <th class="num-col">ITEM QTY</th>
+              <th class="num-col">WT</th>
+              <th class="num-col">RATE</th>
+              <th class="num-col">AMOUNT</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (row of rows; track $index) {
+              <tr>
+                <td>@if (row.date) { {{ row.date | date:'dd/MM/yyyy' }} } @else { — }</td>
+                <td class="primary-value">
+                  @if (row.partyId) {
+                    <a [routerLink]="partyLink(row)">{{ row.partyName || '—' }}</a>
+                  } @else {
+                    {{ row.partyName || '—' }}
+                  }
+                </td>
+                <td>{{ row.orderType || '—' }}</td>
+                <td class="num-col">{{ row.qty ?? '—' }}</td>
+                <td class="num-col">@if (showWeight(row) && row.weight !== null && row.weight !== undefined) { {{ row.weight | number:'1.2-2' }} } @else { — }</td>
+                <td class="num-col">@if (row.rate !== null && row.rate !== undefined) { {{ row.rate | currency:'INR':'symbol':'1.2-2':'en-IN' }} } @else { — }</td>
+                <td class="num-col primary-value">@if (row.amount !== null && row.amount !== undefined) { {{ row.amount | currency:'INR':'symbol':'1.2-2':'en-IN' }} } @else { — }</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      <div class="pagination-bar" aria-label="Register pagination">
+        <span class="pagination-summary">Showing {{ rangeStart }}–{{ rangeEnd }} of {{ totalElements }} records</span>
+        <div class="pagination-controls">
+          <label class="page-size-label">
+            Rows
+            <select [value]="pageSize" (change)="changePageSize($any($event.target).value)">
+              <option value="10">10</option>
+              <option value="25">25</option>
+              <option value="50">50</option>
+            </select>
+          </label>
+          <button class="page-btn" type="button" (click)="loadRows(page - 1)" [disabled]="loading || page <= 0">Previous</button>
+          <span class="page-indicator">Page {{ totalPages ? page + 1 : 0 }} of {{ totalPages }}</span>
+          <button class="page-btn" type="button" (click)="loadRows(page + 1)" [disabled]="loading || page + 1 >= totalPages">Next</button>
+        </div>
+      </div>
+    }
+  </div>
+
+  @if (pdfModalOpen) {
+    <div class="pdf-modal-backdrop" (click)="closePdfModal()">
+      <section class="pdf-modal-card" role="dialog" aria-modal="true" aria-labelledby="register-pdf-title" (click)="$event.stopPropagation()">
+        <header class="pdf-modal-header">
+          <div>
+            <h2 id="register-pdf-title">{{ title }} PDF</h2>
+            <p>{{ fromDate }} to {{ toDate }}</p>
+          </div>
+          <div class="pdf-modal-actions">
+            <button type="button" class="button button-secondary" (click)="openPdfInNewTab()">Open in tab</button>
+            <button type="button" class="button button-primary" (click)="downloadCurrentPdf()">Download</button>
+            <button type="button" class="button button-secondary" (click)="closePdfModal()" aria-label="Close PDF preview">✕</button>
+          </div>
+        </header>
+        <div class="pdf-modal-body">
+          @if (pdfSafeUrl) {
+            <iframe [src]="pdfSafeUrl" [title]="title + ' PDF'"></iframe>
+          }
+        </div>
+      </section>
+    </div>
+  }
+</section>

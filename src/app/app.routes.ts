@@ -165,7 +165,9 @@ export const routes: Routes = [
     { path: '', pathMatch: 'full', redirectTo: 'payments' },
     { path: 'record', canActivate: [requirePermissionGuard], data: { resource: 'payments' }, loadComponent: () => import('./features/finance/payment-center/payment-center.component').then((module) => module.PaymentCenterComponent) },
     { path: 'allocate', canActivate: [requirePermissionGuard], data: { resource: 'payments' }, loadComponent: () => import('./features/finance/payment-center/payment-center.component').then((module) => module.PaymentCenterComponent) },
-    { path: 'trip-summary', canActivate: [requirePermissionGuard], data: { resource: 'finance', featureFlag: 'logistics_trips_enabled' }, loadComponent: () => import('./features/finance/payment-center/payment-center.component').then((module) => module.PaymentCenterComponent) }
+    { path: 'trip-summary', canActivate: [requirePermissionGuard], data: { resource: 'finance', featureFlag: 'logistics_trips_enabled' }, loadComponent: () => import('./features/finance/payment-center/payment-center.component').then((module) => module.PaymentCenterComponent) },
+    { path: 'sales-register', canActivate: [requirePermissionGuard], data: { resource: 'finance', featureFlag: 'logistics_trips_enabled', registerType: 'sales' }, loadComponent: () => import('./features/finance/trade-register/trade-register.component').then((module) => module.TradeRegisterComponent) },
+    { path: 'purchase-register', canActivate: [requirePermissionGuard], data: { resource: 'finance', featureFlag: 'logistics_trips_enabled', registerType: 'purchase' }, loadComponent: () => import('./features/finance/trade-register/trade-register.component').then((module) => module.TradeRegisterComponent) }
   ]),
   sectionRoute('insights-admin', insightPages, [{ path: '', pathMatch: 'full', redirectTo: 'reports' }]),
   { path: 'farms', redirectTo: 'farm-operations/farms', pathMatch: 'full' },

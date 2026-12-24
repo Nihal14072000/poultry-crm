@@ -259,6 +259,8 @@ export const navigationScreenResources: Record<string, ScreenResource> = {
   '/finance/payables': 'payables',
   '/finance/payments': 'payments',
   '/finance/trip-summary': 'finance',
+  '/finance/sales-register': 'finance',
+  '/finance/purchase-register': 'finance',
   '/finance/expenses': 'expenses',
   '/finance/profitability': 'profitability',
   '/insights-admin/reports': 'reports',

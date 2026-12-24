@@ -60,14 +60,23 @@ describe('FinanceApiService', () => {
     })]);
   });
 
-  it('retrieves payments for a specific party using party type', async () => {
+  it('retrieves payments for a specific party using party type via paged endpoint', async () => {
     const payments = service.paymentsForParty('25', 'S');
     const request = http.expectOne((req) =>
-      req.url === 'http://localhost:8080/api/payments/retrieve' &&
-      req.params.get('partyId') === '25' && req.params.get('partyTyp') === 'S'
+      req.url === 'http://localhost:8080/api/payments/retrieve/paged' &&
+      req.params.get('page') === '0' &&
+      req.params.get('size') === '100' &&
+      req.params.get('partyId') === '25' &&
+      req.params.get('partyTyp') === 'S'
     );
     expect(request.request.method).toBe('GET');
-    request.flush([{ id: 43, party_id: 25, type: 'seller_payout', amount: 75, status: 'completed' }]);
+    request.flush({
+      items: [{ id: 43, party_id: 25, type: 'seller_payout', amount: 75, status: 'completed' }],
+      page: 0,
+      size: 100,
+      totalElements: 1,
+      totalPages: 1
+    });
 
     await expectAsync(payments).toBeResolvedTo([jasmine.objectContaining({
       id: 43, partyId: 25, paymentType: 'SELLER_PAYOUT', amount: 75, status: 'COMPLETED'
