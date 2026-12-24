@@ -401,24 +401,7 @@ export class CreateTripComponent implements OnInit {
   recordId(record: TripRecord): string { return String(record['_demoId'] ?? ''); }
 
   get availableDrivers(): TripRecord[] {
-    if (this.isOpenTrip) return this.drivers;
-    const activeTrips = (this.formOptions?.trips ?? []).filter((trip) => {
-      const isCurrentTrip = !!this.editTripId && (
-        String(trip['_demoId'] ?? '') === this.editTripId ||
-        String(trip['tripId'] ?? '') === this.editTripId ||
-        String(trip['tripNumber'] ?? '') === this.editTripId
-      );
-      if (isCurrentTrip) return false;
-      const status = String(trip['status'] ?? '').toLowerCase();
-      return status !== 'completed' && status !== 'deleted';
-    });
-    const assignedDriverIds = new Set(
-      activeTrips.map((trip) => String(trip['driverId'] ?? '')).filter(Boolean)
-    );
-    return this.drivers.filter((driver) => {
-      const id = String(driver['_demoId'] ?? driver['id'] ?? '');
-      return id === this.selectedDriverId || !assignedDriverIds.has(id);
-    });
+    return this.drivers;
   }
 
   get availableSupervisors(): TripRecord[] {
@@ -921,10 +904,6 @@ export class CreateTripComponent implements OnInit {
       this.errorMessage = this.isOpenTrip
         ? 'Review the trip date, vendor destinations, and pickup details.'
         : 'Review the trip assignment, assigned supervisor, vendor destinations, and pickup details.';
-      return;
-    }
-    if (!this.isOpenTrip && !this.availableDrivers.some((d) => String(d['_demoId'] ?? d['id'] ?? '') === this.selectedDriverId)) {
-      this.errorMessage = 'The selected driver is already assigned to an active trip.';
       return;
     }
     if (!this.isOpenTrip && !this.availableSupervisors.some((s) => String(s['_demoId'] ?? s['id'] ?? '') === this.selectedSupervisorId)) {
