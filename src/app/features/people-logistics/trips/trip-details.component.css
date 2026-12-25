@@ -62,3 +62,10 @@ td small { color: #8c978e; font-size: 8px; }
   .summary-grid .grand-total { grid-column: span 2; }
   .audit-note { justify-content: flex-start; }
 }
+.trip-pdf-backdrop { align-items: center; background: rgba(18, 28, 22, .52); display: flex; inset: 0; justify-content: center; padding: 20px; position: fixed; z-index: 1200; }
+.trip-pdf-modal { background: #fff; border-radius: 10px; box-shadow: 0 24px 60px rgba(0, 0, 0, .28); display: flex; flex-direction: column; height: min(88vh, 860px); overflow: hidden; width: min(1040px, 96vw); }
+.trip-pdf-header { align-items: center; border-bottom: 1px solid #e9ece7; display: flex; gap: 12px; justify-content: space-between; padding: 14px 18px; }
+.trip-pdf-header h2 { color: #26372d; font-size: 15px; margin: 0; }
+.trip-pdf-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.trip-pdf-body { flex: 1; min-height: 0; }
+.trip-pdf-body iframe { border: 0; height: 100%; width: 100%; }

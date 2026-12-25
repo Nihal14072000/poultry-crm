@@ -1,7 +1,7 @@
 import { LoadingSkeletonComponent } from '../../../common/components/loading-skeleton/loading-skeleton.component';
 import { InfoPopoverComponent } from '../../../common/components/info-popover/info-popover.component';
 import { CommonModule } from '@angular/common';
-import { Component, HostListener, OnInit } from '@angular/core';
+import { Component, HostListener, OnDestroy, OnInit, Optional } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -14,6 +14,7 @@ import { StatusPillPipe } from '../../../common/pipes/status-pill.pipe';
 import { TripApiService, DeliveryInvoiceRecord } from '../../../common/services/trip-api.service';
 import { ExpenseApiService, ExpenseRecord } from '../../../common/services/expenses-api.service';
 import { ToastService } from '../../../common/services/toast.service';
+import { TenantConfigService } from '../../../common/services/tenant-config.service';
 
 interface SupplierReceiptLine {
   orderTypeId: number;
@@ -47,7 +48,11 @@ interface SupplierReceiptForm {
   selector: 'app-trip-deliveries', standalone: true, imports: [CommonModule, LoadingSkeletonComponent, InfoPopoverComponent, FormsModule, RouterLink, StatusPillPipe],
   templateUrl: './trip-deliveries.component.html', styleUrl: './trip-deliveries.component.css'
 })
-export class TripDeliveriesComponent implements OnInit {
+export class TripDeliveriesComponent implements OnInit, OnDestroy {
+  tripPdfModalOpen = false;
+  tripPdfLoading = false;
+  tripPdfSafeUrl?: SafeResourceUrl;
+  private tripPdfObjectUrl?: string;
   trips: TripRecord[] = [];
   tripsPage = 0;
   tripsTotalPages = 0;
@@ -144,7 +149,77 @@ export class TripDeliveriesComponent implements OnInit {
   showQrCodeModal = false;
   editingPaymentId = '';
 
-  constructor(private readonly service: TripService, private readonly finance: FinanceApiService, private readonly expensesApi: ExpenseApiService, private readonly tripApi: TripApiService, private readonly route: ActivatedRoute, private readonly router: Router, readonly auth: SessionAuthService, readonly rolePermissions: RolePermissionService, private readonly toast: ToastService, private readonly sanitizer: DomSanitizer) {}
+  constructor(private readonly service: TripService, private readonly finance: FinanceApiService, private readonly expensesApi: ExpenseApiService, private readonly tripApi: TripApiService, private readonly route: ActivatedRoute, private readonly router: Router, readonly auth: SessionAuthService, readonly rolePermissions: RolePermissionService, private readonly toast: ToastService, private readonly sanitizer: DomSanitizer, @Optional() private readonly tenantConfig?: TenantConfigService) {}
+
+  ngOnDestroy(): void {
+    if (this.tripPdfObjectUrl) {
+      URL.revokeObjectURL(this.tripPdfObjectUrl);
+      this.tripPdfObjectUrl = undefined;
+    }
+  }
+
+  get canViewTripPdf(): boolean {
+    return this.auth.currentUser?.role === 'Organization Admin'
+      && !!this.tenantConfig?.isFeatureEnabled('trip_pdf_enabled');
+  }
+
+  async openTripPdf(): Promise<void> {
+    if (!this.trip || !this.canViewTripPdf || this.tripPdfLoading) return;
+    if (this.actualSalesTotal() <= 0 || this.actualSupplierCost() <= 0) {
+      this.toast.error('Fill up the rates to fetch PDF.');
+      return;
+    }
+    this.tripPdfLoading = true;
+    try {
+      const blob = await this.tripApi.getTripPdfBlob(this.id(this.trip));
+      this.setTripPdfBlob(blob);
+      this.tripPdfModalOpen = true;
+    } catch (e) {
+      this.toast.error(this.extractHttpErrorMessage(e, 'Unable to load trip PDF.'));
+    } finally {
+      this.tripPdfLoading = false;
+    }
+  }
+
+  async regenerateTripPdf(): Promise<void> {
+    if (!this.trip || !this.canViewTripPdf || this.tripPdfLoading) return;
+    if (this.actualSalesTotal() <= 0 || this.actualSupplierCost() <= 0) {
+      this.toast.error('Fill up the rates to fetch PDF.');
+      return;
+    }
+    this.tripPdfLoading = true;
+    try {
+      const blob = await this.tripApi.regenerateTripPdfBlob(this.id(this.trip));
+      this.setTripPdfBlob(blob);
+      this.toast.success('Trip PDF regenerated.');
+    } catch (e) {
+      this.toast.error(this.extractHttpErrorMessage(e, 'Unable to regenerate trip PDF.'));
+    } finally {
+      this.tripPdfLoading = false;
+    }
+  }
+
+  openTripPdfInNewTab(): void {
+    if (!this.tripPdfObjectUrl) return;
+    window.open(this.tripPdfObjectUrl, '_blank', 'noopener');
+  }
+
+  closeTripPdfModal(): void {
+    this.tripPdfModalOpen = false;
+  }
+
+  private setTripPdfBlob(blob: Blob): void {
+    if (this.tripPdfObjectUrl) {
+      URL.revokeObjectURL(this.tripPdfObjectUrl);
+    }
+    this.tripPdfObjectUrl = URL.createObjectURL(blob);
+    this.tripPdfSafeUrl = this.sanitizer.bypassSecurityTrustResourceUrl(`${this.tripPdfObjectUrl}#view=FitH`);
+  }
+
+  private extractHttpErrorMessage(error: unknown, fallback: string): string {
+    const httpErr = error as { error?: { message?: string; detail?: string } };
+    return httpErr?.error?.message || httpErr?.error?.detail || (error instanceof Error ? error.message : fallback);
+  }
 
   async ngOnInit(): Promise<void> {
     const state = this.router.getCurrentNavigation()?.extras.state as { successMessage?: string } | undefined;

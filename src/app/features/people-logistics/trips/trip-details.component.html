@@ -7,11 +7,18 @@
     </div>
     <div class="page-actions">
       <a class="button button-secondary" routerLink="/people-logistics/trips">← Back to trips</a>
+      @if (tripId && canViewTripPdf) {
+        <button class="button button-secondary" type="button" (click)="openTripPdf()" [disabled]="tripPdfLoading">{{ tripPdfLoading ? 'Loading PDF…' : 'View Trip PDF' }}</button>
+      }
       @if (tripId && canOpenDeliveries) {
         <a class="button button-primary" [routerLink]="['/people-logistics/trips/deliveries', tripId]">Open delivery →</a>
       }
     </div>
   </header>
+
+  @if (tripPdfError) {
+    <p class="feedback error" role="alert">{{ tripPdfError }}</p>
+  }
 
   @if (loading) {
     <app-loading-skeleton variant="detail" />
@@ -138,5 +145,30 @@
       <span>Created {{ trip['createdAt'] ? (trip['createdAt'] | date:'medium') : '—' }}</span>
       <span>Updated {{ trip['updatedAt'] ? (trip['updatedAt'] | date:'medium') : '—' }}</span>
     </section>
+
+    @if (tripPdfModalOpen) {
+      <div class="trip-pdf-backdrop" (click)="closeTripPdfModal()">
+        <section class="trip-pdf-modal" role="dialog" aria-modal="true" aria-labelledby="trip-details-pdf-title" (click)="$event.stopPropagation()">
+          <header class="trip-pdf-header">
+            <h2 id="trip-details-pdf-title">{{ trip['tripNumber'] || 'Trip' }} — Trip Summary PDF</h2>
+            <div class="trip-pdf-actions">
+              <button type="button" class="button button-secondary" (click)="regenerateTripPdf()" [disabled]="tripPdfLoading">{{ tripPdfLoading ? 'Regenerating…' : 'Regenerate PDF' }}</button>
+              <button type="button" class="button button-secondary" (click)="openTripPdfInNewTab()" [disabled]="!tripPdfSafeUrl">Open in tab</button>
+              @if (tripPdfSafeUrl) {
+                <a class="button button-primary" [href]="tripPdfSafeUrl" [download]="(trip['tripNumber'] || 'trip') + '.pdf'">Download</a>
+              }
+              <button type="button" class="button button-secondary" aria-label="Close trip PDF modal" (click)="closeTripPdfModal()">×</button>
+            </div>
+          </header>
+          <div class="trip-pdf-body">
+            @if (tripPdfLoading) {
+              <p class="empty">Generating trip PDF…</p>
+            } @else if (tripPdfSafeUrl) {
+              <iframe [src]="tripPdfSafeUrl" title="Trip PDF preview"></iframe>
+            }
+          </div>
+        </section>
+      </div>
+    }
   }
 </main>

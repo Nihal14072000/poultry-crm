@@ -235,4 +235,14 @@ export class FinanceApiService {
       })
     );
   }
+
+  tradeRegisterExcelBlob(registerType: 'sales' | 'purchase', fromDate: string, toDate: string): Promise<Blob> {
+    const segment = registerType === 'purchase' ? 'purchase-register' : 'sales-register';
+    return firstValueFrom(
+      this.http.get(`${this.baseUrl}/finance/${segment}/excel`, {
+        params: this.params({ fromDate, toDate }),
+        responseType: 'blob'
+      })
+    );
+  }
 }

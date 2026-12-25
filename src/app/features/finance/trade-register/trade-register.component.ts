@@ -1,7 +1,6 @@
 import { CommonModule, CurrencyPipe, DatePipe } from '@angular/common';
-import { Component, OnDestroy, OnInit, Optional } from '@angular/core';
+import { Component, OnInit } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import {
   FinanceApiService,
@@ -19,7 +18,7 @@ type RegisterType = 'sales' | 'purchase';
   templateUrl: './trade-register.component.html',
   styleUrl: './trade-register.component.css'
 })
-export class TradeRegisterComponent implements OnInit, OnDestroy {
+export class TradeRegisterComponent implements OnInit {
   registerType: RegisterType = 'sales';
   rows: TradeRegisterRow[] = [];
   loading = true;
@@ -32,25 +31,17 @@ export class TradeRegisterComponent implements OnInit, OnDestroy {
 
   fromDate = TradeRegisterComponent.defaultMonthStart();
   toDate = TradeRegisterComponent.defaultToday();
-  pdfLoading = false;
-  pdfError = '';
-  pdfModalOpen = false;
-  pdfSafeUrl?: SafeResourceUrl;
-  private pdfObjectUrl?: string;
+  exportLoading = false;
+  exportError = '';
 
   constructor(
     private readonly route: ActivatedRoute,
-    private readonly financeApi: FinanceApiService,
-    @Optional() private readonly sanitizer?: DomSanitizer
+    private readonly financeApi: FinanceApiService
   ) {}
 
   ngOnInit(): void {
     this.registerType = this.route.snapshot.data['registerType'] === 'purchase' ? 'purchase' : 'sales';
     void this.loadRows(0);
-  }
-
-  ngOnDestroy(): void {
-    this.revokePdfObjectUrl();
   }
 
   get title(): string {
@@ -95,7 +86,7 @@ export class TradeRegisterComponent implements OnInit, OnDestroy {
   }
 
   async loadRows(targetPage = this.page): Promise<void> {
-    this.pdfError = '';
+    this.exportError = '';
     if (!this.hasValidDateRange) {
       this.loading = false;
       this.rows = [];
@@ -126,70 +117,29 @@ export class TradeRegisterComponent implements OnInit, OnDestroy {
     }
   }
 
-  async viewPdf(): Promise<void> {
-    const blob = await this.fetchPdfBlob();
-    if (!blob) return;
-    this.revokePdfObjectUrl();
-    this.pdfObjectUrl = URL.createObjectURL(blob);
-    this.pdfSafeUrl = this.sanitizer?.bypassSecurityTrustResourceUrl(this.pdfObjectUrl);
-    this.pdfModalOpen = true;
-  }
-
-  async downloadPdf(): Promise<void> {
-    const blob = await this.fetchPdfBlob();
-    if (!blob) return;
-    const url = URL.createObjectURL(blob);
-    this.triggerDownload(url);
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-  }
-
-  downloadCurrentPdf(): void {
-    if (!this.pdfObjectUrl) return;
-    this.triggerDownload(this.pdfObjectUrl);
-  }
-
-  openPdfInNewTab(): void {
-    if (!this.pdfObjectUrl) return;
-    window.open(this.pdfObjectUrl, '_blank', 'noopener');
-  }
-
-  closePdfModal(): void {
-    this.pdfModalOpen = false;
-  }
-
-  private async fetchPdfBlob(): Promise<Blob | null> {
-    if (this.pdfLoading) return null;
+  async downloadExcel(): Promise<void> {
+    if (this.exportLoading) return;
     if (!this.hasValidDateRange) {
-      this.pdfError = 'Select a valid From Date and To Date.';
-      return null;
+      this.exportError = 'Select a valid From Date and To Date.';
+      return;
     }
-    this.pdfLoading = true;
-    this.pdfError = '';
+    this.exportLoading = true;
+    this.exportError = '';
     try {
-      return await this.financeApi.tradeRegisterPdfBlob(this.registerType, this.fromDate, this.toDate);
+      const blob = await this.financeApi.tradeRegisterExcelBlob(this.registerType, this.fromDate, this.toDate);
+      const url = URL.createObjectURL(blob);
+      const prefix = this.registerType === 'purchase' ? 'purchase-register' : 'sales-register';
+      const anchor = document.createElement('a');
+      anchor.href = url;
+      anchor.download = `${prefix}-${this.fromDate}-to-${this.toDate}.xlsx`;
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
     } catch (error) {
-      this.pdfError = error instanceof Error ? error.message : `Unable to generate ${this.title.toLowerCase()} PDF.`;
-      return null;
+      this.exportError = error instanceof Error ? error.message : `Unable to export ${this.title.toLowerCase()} Excel.`;
     } finally {
-      this.pdfLoading = false;
-    }
-  }
-
-  private triggerDownload(objectUrl: string): void {
-    const prefix = this.registerType === 'purchase' ? 'purchase-register' : 'sales-register';
-    const anchor = document.createElement('a');
-    anchor.href = objectUrl;
-    anchor.download = `${prefix}-${this.fromDate}-to-${this.toDate}.pdf`;
-    document.body.appendChild(anchor);
-    anchor.click();
-    anchor.remove();
-  }
-
-  private revokePdfObjectUrl(): void {
-    if (this.pdfObjectUrl) {
-      URL.revokeObjectURL(this.pdfObjectUrl);
-      this.pdfObjectUrl = undefined;
-      this.pdfSafeUrl = undefined;
+      this.exportLoading = false;
     }
   }
 

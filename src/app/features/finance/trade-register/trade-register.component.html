@@ -6,11 +6,8 @@
       <p>{{ subtitle }}</p>
     </div>
     <div class="heading-actions">
-      <button class="button button-secondary" type="button" (click)="viewPdf()" [disabled]="pdfLoading || !hasValidDateRange">
-        {{ pdfLoading ? 'Generating…' : 'View PDF' }}
-      </button>
-      <button class="button button-primary" type="button" (click)="downloadPdf()" [disabled]="pdfLoading || !hasValidDateRange">
-        {{ pdfLoading ? 'Generating…' : 'Download PDF' }}
+      <button class="button button-primary" type="button" (click)="downloadExcel()" [disabled]="exportLoading || !hasValidDateRange">
+        {{ exportLoading ? 'Exporting…' : 'Download Excel' }}
       </button>
       <button class="button button-secondary" type="button" (click)="loadRows()" [disabled]="loading">↻ Refresh</button>
     </div>
@@ -37,8 +34,8 @@
       </div>
     </div>
 
-    @if (pdfError) {
-      <div class="inline-alert" role="alert">{{ pdfError }}</div>
+    @if (exportError) {
+      <div class="inline-alert" role="alert">{{ exportError }}</div>
     }
 
     @if (loading && !rows.length) {
@@ -100,27 +97,4 @@
       </div>
     }
   </div>
-
-  @if (pdfModalOpen) {
-    <div class="pdf-modal-backdrop" (click)="closePdfModal()">
-      <section class="pdf-modal-card" role="dialog" aria-modal="true" aria-labelledby="register-pdf-title" (click)="$event.stopPropagation()">
-        <header class="pdf-modal-header">
-          <div>
-            <h2 id="register-pdf-title">{{ title }} PDF</h2>
-            <p>{{ fromDate }} to {{ toDate }}</p>
-          </div>
-          <div class="pdf-modal-actions">
-            <button type="button" class="button button-secondary" (click)="openPdfInNewTab()">Open in tab</button>
-            <button type="button" class="button button-primary" (click)="downloadCurrentPdf()">Download</button>
-            <button type="button" class="button button-secondary" (click)="closePdfModal()" aria-label="Close PDF preview">✕</button>
-          </div>
-        </header>
-        <div class="pdf-modal-body">
-          @if (pdfSafeUrl) {
-            <iframe [src]="pdfSafeUrl" [title]="title + ' PDF'"></iframe>
-          }
-        </div>
-      </section>
-    </div>
-  }
 </section>
