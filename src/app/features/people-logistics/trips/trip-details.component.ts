@@ -1,7 +1,6 @@
 import { LoadingSkeletonComponent } from '../../../common/components/loading-skeleton/loading-skeleton.component';
 import { CommonModule } from '@angular/common';
-import { Component, OnDestroy, OnInit, Optional } from '@angular/core';
-import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
+import { Component, OnInit, Optional } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { TripRecord, TripVendorPickup } from '../../../common/models/trip.model';
 import { TripApiService } from '../../../common/services/trip-api.service';
@@ -10,15 +9,16 @@ import { SessionAuthService } from '../../../common/services/session-auth.servic
 import { RolePermissionService } from '../../../common/services/role-permission.service';
 import { TenantConfigService } from '../../../common/services/tenant-config.service';
 import { ToastService } from '../../../common/services/toast.service';
+import { PdfViewerModalComponent } from '../../../common/components/pdf-viewer-modal/pdf-viewer-modal.component';
 
 @Component({
   selector: 'app-trip-details',
   standalone: true,
-  imports: [CommonModule, LoadingSkeletonComponent, RouterLink, StatusPillPipe],
+  imports: [CommonModule, LoadingSkeletonComponent, RouterLink, StatusPillPipe, PdfViewerModalComponent],
   templateUrl: './trip-details.component.html',
   styleUrl: './trip-details.component.css'
 })
-export class TripDetailsComponent implements OnInit, OnDestroy {
+export class TripDetailsComponent implements OnInit {
   trip?: TripRecord;
   vendorPickups: TripVendorPickup[] = [];
   supplierReceipts: TripRecord[] = [];
@@ -31,8 +31,7 @@ export class TripDetailsComponent implements OnInit, OnDestroy {
   tripPdfModalOpen = false;
   tripPdfLoading = false;
   tripPdfError = '';
-  tripPdfSafeUrl?: SafeResourceUrl;
-  private tripPdfObjectUrl?: string;
+  tripPdfBlob: Blob | null = null;
 
   constructor(
     private readonly route: ActivatedRoute,
@@ -40,16 +39,8 @@ export class TripDetailsComponent implements OnInit, OnDestroy {
     private readonly auth: SessionAuthService,
     private readonly rolePermissions: RolePermissionService,
     @Optional() private readonly tenantConfig?: TenantConfigService,
-    @Optional() private readonly sanitizer?: DomSanitizer,
     @Optional() private readonly toast?: ToastService
   ) {}
-
-  ngOnDestroy(): void {
-    if (this.tripPdfObjectUrl) {
-      URL.revokeObjectURL(this.tripPdfObjectUrl);
-      this.tripPdfObjectUrl = undefined;
-    }
-  }
 
   get canViewTripPdf(): boolean {
     return this.auth.currentUser?.role === 'Organization Admin'
@@ -290,8 +281,7 @@ export class TripDetailsComponent implements OnInit, OnDestroy {
     this.tripPdfLoading = true;
     this.tripPdfError = '';
     try {
-      const blob = await this.tripService.getTripPdfBlob(this.tripId);
-      this.setTripPdfBlob(blob);
+      this.tripPdfBlob = await this.tripService.getTripPdfBlob(this.tripId);
       this.tripPdfModalOpen = true;
     } catch (e) {
       const httpErr = e as { error?: { message?: string; detail?: string } };
@@ -312,8 +302,7 @@ export class TripDetailsComponent implements OnInit, OnDestroy {
     this.tripPdfLoading = true;
     this.tripPdfError = '';
     try {
-      const blob = await this.tripService.regenerateTripPdfBlob(this.tripId);
-      this.setTripPdfBlob(blob);
+      this.tripPdfBlob = await this.tripService.regenerateTripPdfBlob(this.tripId);
       this.toast?.success('Trip PDF regenerated.');
     } catch (e) {
       const httpErr = e as { error?: { message?: string; detail?: string } };
@@ -324,20 +313,7 @@ export class TripDetailsComponent implements OnInit, OnDestroy {
     }
   }
 
-  openTripPdfInNewTab(): void {
-    if (!this.tripPdfObjectUrl) return;
-    window.open(this.tripPdfObjectUrl, '_blank', 'noopener');
-  }
-
   closeTripPdfModal(): void {
     this.tripPdfModalOpen = false;
-  }
-
-  private setTripPdfBlob(blob: Blob): void {
-    if (this.tripPdfObjectUrl) {
-      URL.revokeObjectURL(this.tripPdfObjectUrl);
-    }
-    this.tripPdfObjectUrl = URL.createObjectURL(blob);
-    this.tripPdfSafeUrl = this.sanitizer?.bypassSecurityTrustResourceUrl(`${this.tripPdfObjectUrl}#view=FitH`);
   }
 }

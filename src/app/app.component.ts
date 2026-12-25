@@ -124,6 +124,7 @@ export class AppComponent {
         { label: 'Expenses', path: '/finance/expenses', icon: 'expenses' },
         { label: 'Sales register', path: '/finance/sales-register', icon: 'sales' },
         { label: 'Purchase register', path: '/finance/purchase-register', icon: 'orders' },
+        { label: 'TallyPrime sync', path: '/finance/tally-sync', icon: 'finance' },
         { label: 'Profitability', path: '/finance/profitability', icon: 'profitability' }
       ]
     },
@@ -148,6 +149,8 @@ export class AppComponent {
   get visibleNavigation(): typeof this.navigation {
     const logisticsEnabled = this.tenantConfig.isFeatureEnabled('logistics_trips_enabled');
     const layerErpEnabled = this.tenantConfig.isFeatureEnabled('layer_farm_erp_enabled');
+    const tallySyncEnabled = this.tenantConfig.isFeatureEnabled('tally_sync_enabled')
+      && this.auth.currentUser?.role === 'Organization Admin';
     const logisticsPaths = new Set([
       '/people-logistics/overview',
       '/people-logistics/trips',
@@ -163,6 +166,7 @@ export class AppComponent {
         ...group,
         links: group.links.filter((link) =>
           (logisticsEnabled || !logisticsPaths.has(link.path)) &&
+          (link.path !== '/finance/tally-sync' || tallySyncEnabled) &&
           this.rolePermissions.canAccessRoute(navigationScreenResources[link.path] ?? '')
         )
       }))
