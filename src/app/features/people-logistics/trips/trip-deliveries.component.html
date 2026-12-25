@@ -1,5 +1,5 @@
 <main class="delivery-page">
-  <header class="page-heading"><div><div class="eyebrow">PEOPLE & LOGISTICS <span>/</span> TRIP DELIVERY</div><h1>{{ trip ? trip['tripNumber'] : 'All Trips' }}@if (trip) {<app-info-popover title="Trip deliveries" content="Record vendor handoffs and reconcile this trip." />}</h1>@if (!trip) { <p>Select a trip to record and review deliveries.</p> }</div>@if (trip) { <div class="trip-payment-card-actions">@if (canReopenTrip) { <button class="button button-secondary" type="button" (click)="reopenTrip()" [disabled]="saving">Reopen trip</button> }<a class="button button-secondary" routerLink="/people-logistics/deliveries">← All deliveries</a></div> }</header>
+  <header class="page-heading"><div><div class="eyebrow">PEOPLE & LOGISTICS <span>/</span> TRIP DELIVERY</div><h1>{{ trip ? trip['tripNumber'] : 'All Trips' }}@if (trip) {<app-info-popover title="Trip deliveries" content="Record vendor handoffs and reconcile this trip." />}</h1>@if (!trip) { <p>Select a trip to record and review deliveries.</p> }</div>@if (trip) { <div class="trip-payment-card-actions">@if (canViewTripPdf) { <button class="button button-secondary" type="button" (click)="openTripPdf()" [disabled]="tripPdfLoading">{{ tripPdfLoading ? 'Loading PDF…' : 'View Trip PDF' }}</button> }@if (canReopenTrip) { <button class="button button-secondary" type="button" (click)="reopenTrip()" [disabled]="saving">Reopen trip</button> }<a class="button button-secondary" routerLink="/people-logistics/deliveries">← All deliveries</a></div> }</header>
   @if (error) { <p class="feedback error" role="alert">{{ error }}</p> }
   @if (loading) { <app-loading-skeleton variant="detail" /> }
   @else if (!trip) {
@@ -384,6 +384,28 @@
       </section>
     </div>
   }
+      @if (tripPdfModalOpen) {
+        <div class="dialog-backdrop" (click)="closeTripPdfModal()">
+          <section class="payment-dialog bills-dialog" role="dialog" aria-modal="true" aria-labelledby="trip-pdf-modal-title" (click)="$event.stopPropagation()">
+            <div class="qr-dialog-heading">
+              <h2 id="trip-pdf-modal-title">{{ trip['tripNumber'] || 'Trip' }} — Trip Summary PDF</h2>
+              <button type="button" class="qr-close" aria-label="Close trip PDF modal" (click)="closeTripPdfModal()">×</button>
+            </div>
+            <div class="bills-modal-actions">
+              <button class="button button-secondary" type="button" (click)="regenerateTripPdf()" [disabled]="tripPdfLoading">{{ tripPdfLoading ? 'Regenerating…' : 'Regenerate PDF' }}</button>
+              <button class="button button-secondary" type="button" (click)="openTripPdfInNewTab()" [disabled]="!tripPdfSafeUrl">Open in tab</button>
+              @if (tripPdfSafeUrl) {
+                <a class="button button-secondary whatsapp-share-btn" [href]="tripPdfSafeUrl" [download]="(trip['tripNumber'] || 'trip') + '.pdf'" aria-label="Download Trip PDF" title="Download Trip PDF"><span class="download-icon" aria-hidden="true"></span></a>
+              }
+            </div>
+            @if (tripPdfLoading) {
+              <p class="empty">Generating trip PDF…</p>
+            } @else if (tripPdfSafeUrl) {
+              <iframe class="invoice-pdf-frame" [src]="tripPdfSafeUrl" title="Trip PDF preview"></iframe>
+            }
+          </section>
+        </div>
+      }
       @if (showViewBillsModal) {
         <div class="dialog-backdrop" (click)="closeViewBillsModal()">
           <section class="payment-dialog bills-dialog" role="dialog" aria-modal="true" aria-labelledby="view-bills-title" (click)="$event.stopPropagation()">

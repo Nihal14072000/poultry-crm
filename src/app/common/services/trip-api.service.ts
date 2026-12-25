@@ -885,6 +885,18 @@ export class TripApiService {
     );
   }
 
+  getTripPdfBlob(tripId: string): Promise<Blob> {
+    return firstValueFrom(
+      this.http.get(`${this.baseUrl}/trips/${encodeURIComponent(tripId)}/pdf`, { responseType: 'blob' })
+    );
+  }
+
+  regenerateTripPdfBlob(tripId: string): Promise<Blob> {
+    return firstValueFrom(
+      this.http.post(`${this.baseUrl}/trips/${encodeURIComponent(tripId)}/pdf/regenerate`, {}, { responseType: 'blob' })
+    );
+  }
+
   async deleteMortality(tripId: string, record: TripRecord): Promise<void> {
     const id = this.parseId(String(record['_demoId'] ?? ''));
     await firstValueFrom(this.http.put(`${this.baseUrl}/mortalities/${id}`, {

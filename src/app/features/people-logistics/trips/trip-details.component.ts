@@ -1,12 +1,15 @@
 import { LoadingSkeletonComponent } from '../../../common/components/loading-skeleton/loading-skeleton.component';
 import { CommonModule } from '@angular/common';
-import { Component, OnInit } from '@angular/core';
+import { Component, OnDestroy, OnInit, Optional } from '@angular/core';
+import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { TripRecord, TripVendorPickup } from '../../../common/models/trip.model';
 import { TripApiService } from '../../../common/services/trip-api.service';
 import { StatusPillPipe } from '../../../common/pipes/status-pill.pipe';
 import { SessionAuthService } from '../../../common/services/session-auth.service';
 import { RolePermissionService } from '../../../common/services/role-permission.service';
+import { TenantConfigService } from '../../../common/services/tenant-config.service';
+import { ToastService } from '../../../common/services/toast.service';
 
 @Component({
   selector: 'app-trip-details',
@@ -15,7 +18,7 @@ import { RolePermissionService } from '../../../common/services/role-permission.
   templateUrl: './trip-details.component.html',
   styleUrl: './trip-details.component.css'
 })
-export class TripDetailsComponent implements OnInit {
+export class TripDetailsComponent implements OnInit, OnDestroy {
   trip?: TripRecord;
   vendorPickups: TripVendorPickup[] = [];
   supplierReceipts: TripRecord[] = [];
@@ -25,13 +28,33 @@ export class TripDetailsComponent implements OnInit {
   loading = true;
   errorMessage = '';
   tripId = '';
+  tripPdfModalOpen = false;
+  tripPdfLoading = false;
+  tripPdfError = '';
+  tripPdfSafeUrl?: SafeResourceUrl;
+  private tripPdfObjectUrl?: string;
 
   constructor(
     private readonly route: ActivatedRoute,
     private readonly tripService: TripApiService,
     private readonly auth: SessionAuthService,
-    private readonly rolePermissions: RolePermissionService
+    private readonly rolePermissions: RolePermissionService,
+    @Optional() private readonly tenantConfig?: TenantConfigService,
+    @Optional() private readonly sanitizer?: DomSanitizer,
+    @Optional() private readonly toast?: ToastService
   ) {}
+
+  ngOnDestroy(): void {
+    if (this.tripPdfObjectUrl) {
+      URL.revokeObjectURL(this.tripPdfObjectUrl);
+      this.tripPdfObjectUrl = undefined;
+    }
+  }
+
+  get canViewTripPdf(): boolean {
+    return this.auth.currentUser?.role === 'Organization Admin'
+      && !!this.tenantConfig?.isFeatureEnabled('trip_pdf_enabled');
+  }
 
   get canOpenDeliveries(): boolean {
     return this.rolePermissions.canAccessRoute('deliveries');
@@ -255,5 +278,66 @@ export class TripDetailsComponent implements OnInit {
 
   actualPickupTotal(vendorId: string): number {
     return Number(this.actualPickup(vendorId)?.['total'] ?? 0);
+  }
+
+  async openTripPdf(): Promise<void> {
+    if (!this.tripId || !this.canViewTripPdf || this.tripPdfLoading) return;
+    if (this.actualSalesTotal() <= 0 || this.actualSupplierCostTotal() <= 0) {
+      this.tripPdfError = 'Fill up the rates to fetch PDF.';
+      this.toast?.error(this.tripPdfError);
+      return;
+    }
+    this.tripPdfLoading = true;
+    this.tripPdfError = '';
+    try {
+      const blob = await this.tripService.getTripPdfBlob(this.tripId);
+      this.setTripPdfBlob(blob);
+      this.tripPdfModalOpen = true;
+    } catch (e) {
+      const httpErr = e as { error?: { message?: string; detail?: string } };
+      this.tripPdfError = httpErr?.error?.message || httpErr?.error?.detail || (e instanceof Error ? e.message : 'Unable to load trip PDF.');
+      this.toast?.error(this.tripPdfError);
+    } finally {
+      this.tripPdfLoading = false;
+    }
+  }
+
+  async regenerateTripPdf(): Promise<void> {
+    if (!this.tripId || !this.canViewTripPdf || this.tripPdfLoading) return;
+    if (this.actualSalesTotal() <= 0 || this.actualSupplierCostTotal() <= 0) {
+      this.tripPdfError = 'Fill up the rates to fetch PDF.';
+      this.toast?.error(this.tripPdfError);
+      return;
+    }
+    this.tripPdfLoading = true;
+    this.tripPdfError = '';
+    try {
+      const blob = await this.tripService.regenerateTripPdfBlob(this.tripId);
+      this.setTripPdfBlob(blob);
+      this.toast?.success('Trip PDF regenerated.');
+    } catch (e) {
+      const httpErr = e as { error?: { message?: string; detail?: string } };
+      this.tripPdfError = httpErr?.error?.message || httpErr?.error?.detail || (e instanceof Error ? e.message : 'Unable to regenerate trip PDF.');
+      this.toast?.error(this.tripPdfError);
+    } finally {
+      this.tripPdfLoading = false;
+    }
+  }
+
+  openTripPdfInNewTab(): void {
+    if (!this.tripPdfObjectUrl) return;
+    window.open(this.tripPdfObjectUrl, '_blank', 'noopener');
+  }
+
+  closeTripPdfModal(): void {
+    this.tripPdfModalOpen = false;
+  }
+
+  private setTripPdfBlob(blob: Blob): void {
+    if (this.tripPdfObjectUrl) {
+      URL.revokeObjectURL(this.tripPdfObjectUrl);
+    }
+    this.tripPdfObjectUrl = URL.createObjectURL(blob);
+    this.tripPdfSafeUrl = this.sanitizer?.bypassSecurityTrustResourceUrl(`${this.tripPdfObjectUrl}#view=FitH`);
   }
 }
