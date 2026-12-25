@@ -384,51 +384,29 @@
       </section>
     </div>
   }
-      @if (tripPdfModalOpen) {
-        <div class="dialog-backdrop" (click)="closeTripPdfModal()">
-          <section class="payment-dialog bills-dialog" role="dialog" aria-modal="true" aria-labelledby="trip-pdf-modal-title" (click)="$event.stopPropagation()">
-            <div class="qr-dialog-heading">
-              <h2 id="trip-pdf-modal-title">{{ trip['tripNumber'] || 'Trip' }} — Trip Summary PDF</h2>
-              <button type="button" class="qr-close" aria-label="Close trip PDF modal" (click)="closeTripPdfModal()">×</button>
-            </div>
-            <div class="bills-modal-actions">
-              <button class="button button-secondary" type="button" (click)="regenerateTripPdf()" [disabled]="tripPdfLoading">{{ tripPdfLoading ? 'Regenerating…' : 'Regenerate PDF' }}</button>
-              <button class="button button-secondary" type="button" (click)="openTripPdfInNewTab()" [disabled]="!tripPdfSafeUrl">Open in tab</button>
-              @if (tripPdfSafeUrl) {
-                <a class="button button-secondary whatsapp-share-btn" [href]="tripPdfSafeUrl" [download]="(trip['tripNumber'] || 'trip') + '.pdf'" aria-label="Download Trip PDF" title="Download Trip PDF"><span class="download-icon" aria-hidden="true"></span></a>
-              }
-            </div>
-            @if (tripPdfLoading) {
-              <p class="empty">Generating trip PDF…</p>
-            } @else if (tripPdfSafeUrl) {
-              <iframe class="invoice-pdf-frame" [src]="tripPdfSafeUrl" title="Trip PDF preview"></iframe>
-            }
-          </section>
-        </div>
-      }
-      @if (showViewBillsModal) {
-        <div class="dialog-backdrop" (click)="closeViewBillsModal()">
-          <section class="payment-dialog bills-dialog" role="dialog" aria-modal="true" aria-labelledby="view-bills-title" (click)="$event.stopPropagation()">
-            <div class="qr-dialog-heading">
-              <h2 id="view-bills-title">{{ activeInvoiceTitle || 'Party Bill' }}</h2>
-              <button type="button" class="qr-close" aria-label="Close bill modal" (click)="closeViewBillsModal()">×</button>
-            </div>
-            <div class="bills-modal-actions">
-              @if (activeInvoiceRecord && activeInvoiceDestination) {
-                <button class="button button-secondary whatsapp-share-btn" type="button" aria-label="Share to WhatsApp" title="Share to WhatsApp" (click)="shareInvoiceToWhatsApp(activeInvoiceRecord, activeInvoiceDestination)" [disabled]="saving"><span class="whatsapp-icon" aria-hidden="true"></span></button>
-              }
-              @if (activeInvoicePdfSafeUrl) {
-                <a class="button button-secondary whatsapp-share-btn" [href]="activeInvoicePdfSafeUrl" [download]="(activeInvoiceTitle || 'invoice') + '.pdf'" aria-label="Download PDF" title="Download PDF"><span class="download-icon" aria-hidden="true"></span></a>
-              }
-            </div>
-            @if (loadingInvoicePdf) {
-              <p class="empty">Loading invoice PDF…</p>
-            } @else if (activeInvoicePdfSafeUrl) {
-              <iframe class="invoice-pdf-frame" [src]="activeInvoicePdfSafeUrl" title="Invoice PDF preview"></iframe>
-            }
-          </section>
-        </div>
-      }
+      <app-pdf-viewer-modal
+        [open]="tripPdfModalOpen"
+        [title]="(trip['tripNumber'] || 'Trip') + ' — Trip Summary PDF'"
+        [filename]="(trip['tripNumber'] || 'trip') + '.pdf'"
+        [blob]="tripPdfBlob"
+        [loading]="tripPdfLoading"
+        loadingText="Generating trip PDF…"
+        [showRegenerate]="true"
+        (regenerate)="regenerateTripPdf()"
+        (closed)="closeTripPdfModal()"
+      />
+      <app-pdf-viewer-modal
+        [open]="showViewBillsModal"
+        [title]="activeInvoiceTitle || 'Party Bill'"
+        [filename]="(activeInvoiceTitle || 'invoice') + '.pdf'"
+        [blob]="activeInvoicePdfBlob"
+        [loading]="loadingInvoicePdf"
+        loadingText="Loading invoice PDF…"
+        [showShare]="!!(activeInvoiceRecord && activeInvoiceDestination)"
+        [actionDisabled]="saving"
+        (share)="activeInvoiceRecord && activeInvoiceDestination && shareInvoiceToWhatsApp(activeInvoiceRecord, activeInvoiceDestination)"
+        (closed)="closeViewBillsModal()"
+      />
     </section>
     <section class="panel payment-panel">
       <div class="section-heading"><div><span class="step">TRIP EXPENSES</span><h2>Trip expenses <app-info-popover title="Trip expenses" content="Record costs incurred during this trip, such as transport, loading, fuel, market fees or other expenses. Each expense is linked to the active trip; the total shows the sum of recorded trip expenses. You can edit or delete an expense from this list." /></h2></div><button class="button button-secondary" type="button" (click)="toggleExpenseForm()" [disabled]="saving">{{ showExpenseForm ? 'Cancel' : tripExpenses.length ? 'Add another expense' : 'Add expense' }}</button></div>

@@ -1,0 +1,95 @@
+.pdf-modal-backdrop {
+  align-items: center;
+  background: rgba(18, 28, 22, .52);
+  display: flex;
+  inset: 0;
+  justify-content: center;
+  padding: 20px;
+  position: fixed;
+  z-index: 1200;
+}
+
+.pdf-modal-card {
+  background: #fff;
+  border-radius: 10px;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, .28);
+  display: flex;
+  flex-direction: column;
+  height: min(88vh, 860px);
+  overflow: hidden;
+  width: min(1040px, 96vw);
+}
+
+.pdf-modal-header {
+  align-items: center;
+  border-bottom: 1px solid #e9ece7;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  justify-content: space-between;
+  padding: 14px 18px;
+}
+
+.pdf-modal-header h2 {
+  color: #26372d;
+  font-size: 15px;
+  margin: 0 0 2px;
+}
+
+.pdf-modal-header p {
+  color: #7b867e;
+  font-size: 10px;
+  margin: 0;
+}
+
+.pdf-modal-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.pdf-btn {
+  align-items: center;
+  border-radius: 6px;
+  cursor: pointer;
+  display: inline-flex;
+  font-size: 10px;
+  font-weight: 600;
+  height: 32px;
+  padding: 0 12px;
+}
+
+.pdf-btn-secondary {
+  background: #fff;
+  border: 1px solid #e2e7e0;
+  color: #536157;
+}
+
+.pdf-btn-primary {
+  background: #315f45;
+  border: 1px solid #315f45;
+  color: #fff;
+}
+
+.pdf-btn:disabled {
+  cursor: not-allowed;
+  opacity: .55;
+}
+
+.pdf-modal-body {
+  flex: 1;
+  min-height: 0;
+}
+
+.pdf-modal-body iframe {
+  border: 0;
+  height: 100%;
+  width: 100%;
+}
+
+.pdf-loading {
+  color: #879289;
+  font-size: 11px;
+  padding: 24px;
+  text-align: center;
+}

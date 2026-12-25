@@ -1,11 +1,11 @@
 import { CommonModule, CurrencyPipe, DatePipe } from '@angular/common';
-import { Component, OnDestroy, OnInit, Optional } from '@angular/core';
+import { Component, OnInit, Optional } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { FinanceApiService, FinanceRecord } from '../../../common/services/finance-api.service';
 import { TenantConfigService } from '../../../common/services/tenant-config.service';
 import { PartyDirectoryRecord, TripApiService } from '../../../common/services/trip-api.service';
+import { PdfViewerModalComponent } from '../../../common/components/pdf-viewer-modal/pdf-viewer-modal.component';
 import { PartyLoadingSkeletonComponent } from './party-loading-skeleton.component';
 
 type PartyType = 'buying' | 'selling';
@@ -13,11 +13,11 @@ type PartyType = 'buying' | 'selling';
 @Component({
   selector: 'app-party-details',
   standalone: true,
-  imports: [CommonModule, FormsModule, CurrencyPipe, DatePipe, RouterLink, PartyLoadingSkeletonComponent],
+  imports: [CommonModule, FormsModule, CurrencyPipe, DatePipe, RouterLink, PartyLoadingSkeletonComponent, PdfViewerModalComponent],
   templateUrl: './party-details.component.html',
   styleUrl: './party-details.component.css'
 })
-export class PartyDetailsComponent implements OnInit, OnDestroy {
+export class PartyDetailsComponent implements OnInit {
   partyType: PartyType = 'buying';
   party?: PartyDirectoryRecord;
   orders: Record<string, unknown>[] = [];
@@ -34,15 +34,13 @@ export class PartyDetailsComponent implements OnInit, OnDestroy {
   ledgerPdfLoading = false;
   ledgerPdfError = '';
   ledgerPdfModalOpen = false;
-  ledgerPdfSafeUrl?: SafeResourceUrl;
-  private ledgerPdfObjectUrl?: string;
+  ledgerPdfBlob: Blob | null = null;
 
   constructor(
     private readonly route: ActivatedRoute,
     private readonly tripsApi: TripApiService,
     private readonly financeApi: FinanceApiService,
-    @Optional() private readonly tenantConfig?: TenantConfigService,
-    @Optional() private readonly sanitizer?: DomSanitizer
+    @Optional() private readonly tenantConfig?: TenantConfigService
   ) {}
 
   async ngOnInit(): Promise<void> {
@@ -78,10 +76,6 @@ export class PartyDetailsComponent implements OnInit, OnDestroy {
     }
   }
 
-  ngOnDestroy(): void {
-    this.revokeLedgerObjectUrl();
-  }
-
   get ledgerPdfEnabled(): boolean {
     return !!this.tenantConfig?.isFeatureEnabled('party_ledger_pdf_enabled');
   }
@@ -90,12 +84,19 @@ export class PartyDetailsComponent implements OnInit, OnDestroy {
     return this.partyType === 'selling' ? 'Customer Ledger Report' : 'Supplier Ledger Report';
   }
 
+  get ledgerPdfFilename(): string {
+    const safeParty = (this.party?.name ?? 'party')
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-|-$/g, '') || 'party';
+    return `${safeParty}-ledger-${this.ledgerFromDate}-to-${this.ledgerToDate}.pdf`;
+  }
+
   async viewLedgerPdf(): Promise<void> {
     const blob = await this.fetchLedgerPdfBlob();
     if (!blob) return;
-    this.revokeLedgerObjectUrl();
-    this.ledgerPdfObjectUrl = URL.createObjectURL(blob);
-    this.ledgerPdfSafeUrl = this.sanitizer?.bypassSecurityTrustResourceUrl(this.ledgerPdfObjectUrl);
+    this.ledgerPdfBlob = blob;
     this.ledgerPdfModalOpen = true;
   }
 
@@ -105,16 +106,6 @@ export class PartyDetailsComponent implements OnInit, OnDestroy {
     const url = URL.createObjectURL(blob);
     this.triggerDownload(url);
     setTimeout(() => URL.revokeObjectURL(url), 1000);
-  }
-
-  downloadCurrentLedgerPdf(): void {
-    if (!this.ledgerPdfObjectUrl) return;
-    this.triggerDownload(this.ledgerPdfObjectUrl);
-  }
-
-  openLedgerPdfInNewTab(): void {
-    if (!this.ledgerPdfObjectUrl) return;
-    window.open(this.ledgerPdfObjectUrl, '_blank', 'noopener');
   }
 
   closeLedgerModal(): void {
@@ -145,25 +136,12 @@ export class PartyDetailsComponent implements OnInit, OnDestroy {
   }
 
   private triggerDownload(objectUrl: string): void {
-    const safeParty = (this.party?.name ?? 'party')
-      .trim()
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, '-')
-      .replace(/^-|-$/g, '') || 'party';
     const anchor = document.createElement('a');
     anchor.href = objectUrl;
-    anchor.download = `${safeParty}-ledger-${this.ledgerFromDate}-to-${this.ledgerToDate}.pdf`;
+    anchor.download = this.ledgerPdfFilename;
     document.body.appendChild(anchor);
     anchor.click();
     anchor.remove();
-  }
-
-  private revokeLedgerObjectUrl(): void {
-    if (this.ledgerPdfObjectUrl) {
-      URL.revokeObjectURL(this.ledgerPdfObjectUrl);
-      this.ledgerPdfObjectUrl = undefined;
-      this.ledgerPdfSafeUrl = undefined;
-    }
   }
 
   private static defaultToday(): string {

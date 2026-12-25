@@ -1,0 +1,112 @@
+<section class="workspace-page">
+  <div class="page-heading">
+    <div>
+      <div class="eyebrow">FINANCE <span>/</span> TALLY PRIME SYNC</div>
+      <h1>TallyPrime Integration</h1>
+      <p>Sync item-wise trip purchases, sales, payments, and expenses from cloud to your local TallyPrime (127.0.0.1:9000).</p>
+    </div>
+    <div class="heading-actions">
+      <button class="button button-primary" type="button" (click)="downloadScript()" [disabled]="saving || loading">
+        Download sync-tally.ps1
+      </button>
+      <button class="button button-secondary" type="button" (click)="load()" [disabled]="loading">↻ Refresh</button>
+    </div>
+  </div>
+
+  @if (message) {
+    <div class="banner success">{{ message }}</div>
+  }
+  @if (errorMessage) {
+    <div class="banner error" role="alert">{{ errorMessage }}</div>
+  }
+
+  @if (status) {
+    <div class="kpi-grid">
+      <article class="kpi-card"><span>Pending Purchases</span><strong>{{ status.totalPurchases }}</strong></article>
+      <article class="kpi-card"><span>Pending Sales</span><strong>{{ status.totalSales }}</strong></article>
+      <article class="kpi-card"><span>Pending Payments</span><strong>{{ status.totalPayments }}</strong></article>
+      <article class="kpi-card"><span>Pending Expenses</span><strong>{{ status.totalExpenses }}</strong></article>
+      <article class="kpi-card ok"><span>Synced Vouchers</span><strong>{{ status.syncedCount }}</strong></article>
+      <article class="kpi-card warn"><span>Failed Vouchers</span><strong>{{ status.failedCount }}</strong></article>
+    </div>
+  }
+
+  <div class="card">
+    <div class="card-header">
+      <div>
+        <h2>Tally Company & Ledger Mapping</h2>
+        <p>Create an empty Company in TallyPrime first, keep it open on port 9000, and enter its exact Company Name below.</p>
+      </div>
+    </div>
+    <div class="form-grid">
+      <label>
+        <span>Tally Company Name</span>
+        <input [(ngModel)]="config.companyName" placeholder="Exact Tally Company Name" />
+      </label>
+      <label>
+        <span>Sales Ledger (Sales Accounts)</span>
+        <input [(ngModel)]="config.salesLedger" />
+      </label>
+      <label>
+        <span>Purchase Ledger (Purchase Accounts)</span>
+        <input [(ngModel)]="config.purchaseLedger" />
+      </label>
+      <label>
+        <span>Cash Ledger (Cash-in-Hand)</span>
+        <input [(ngModel)]="config.cashLedger" />
+      </label>
+      <label>
+        <span>Bank / UPI Ledger (Bank Accounts)</span>
+        <input [(ngModel)]="config.bankLedger" />
+      </label>
+    </div>
+    <div class="card-actions">
+      <button class="button button-primary" type="button" (click)="saveConfig()" [disabled]="saving">Save Mapping</button>
+      <button class="button button-secondary" type="button" (click)="downloadMasters()" [disabled]="saving">Download Masters XML</button>
+      <button class="button button-secondary" type="button" (click)="downloadVouchers()" [disabled]="saving">Download Vouchers XML</button>
+      <button class="button button-danger" type="button" (click)="resetSync()" [disabled]="saving">Reset Sync State (New Company)</button>
+    </div>
+  </div>
+
+  <div class="card instructions">
+    <h2>How to Sync on Your Windows Tally PC</h2>
+    <ol>
+      <li>In <strong>TallyPrime</strong>, create/open your empty company and ensure XML HTTP Server is running on port <strong>9000</strong> (<code>F1: Help → Settings → Connectivity</code>).</li>
+      <li>Click <strong>Download sync-tally.ps1</strong> above and save it on the Tally PC.</li>
+      <li>Right-click <strong>sync-tally.ps1 → Run with PowerShell</strong> and enter your CRM Admin username & password.</li>
+      <li>It automatically pushes all Masters (Units, Stock Items, Buying/Selling Ledgers with opening balances) and all item-wise Trip Vouchers chronologically without duplicates.</li>
+    </ol>
+  </div>
+
+  @if (status?.recentErrors?.length) {
+    <div class="card">
+      <div class="card-header">
+        <h2>Recent Tally Sync Errors</h2>
+      </div>
+      <div class="table-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th>TYPE</th>
+              <th>REMOTE ID</th>
+              <th>VOUCHER</th>
+              <th>ERROR</th>
+              <th>TIME</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (err of status!.recentErrors; track err.remoteId) {
+              <tr>
+                <td>{{ err.entityType }}</td>
+                <td>{{ err.remoteId }}</td>
+                <td>{{ err.voucherType }}</td>
+                <td class="err-cell">{{ err.errorMessage }}</td>
+                <td>{{ err.syncedAt | date:'short' }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </div>
+  }
+</section>
