@@ -10,6 +10,17 @@ interface StoredAuthentication {
   session: UserSession;
 }
 
+interface AuthMeResponse {
+  id?: string | number;
+  _demoId?: string | number;
+  name: string;
+  username?: string;
+  tenantName?: string;
+  role: string;
+  resources?: string[];
+  actions?: Record<string, string[]>;
+}
+
 @Injectable({ providedIn: 'root' })
 export class SessionAuthService {
   private static readonly storageKey = 'flockwise.auth.session';
@@ -42,36 +53,50 @@ export class SessionAuthService {
   signIn(username: string, password: string): Observable<UserSession> {
     const normalizedUsername = this.normalizeUsername(username);
     const header = `Basic ${this.encodeCredentials(normalizedUsername, password)}`;
-    return this.http.get<{
-      id?: string | number;
-      _demoId?: string | number;
-      name: string;
-      username?: string;
-      tenantName?: string;
-      role: string;
-      resources?: string[];
-      actions?: Record<string, string[]>;
-    }>(`${environment.apiUrl}/auth/me`, {
+    return this.http.get<AuthMeResponse>(`${environment.apiUrl}/auth/me`, {
       headers: { Authorization: header }
     }).pipe(map(account => {
-      const session: UserSession = {
-        id: account.id ?? account._demoId,
-        name: account.name,
-        email: account.username ?? account.name,
-        tenantName: account.tenantName,
-        role: account.role,
-        resources: account.resources,
-        actions: account.actions,
-        permissions: '',
-        businessUnit: '',
-        status: 'Active',
-        authenticatedAt: new Date().toISOString()
-      };
+      const session = this.toSession(account);
       this.persistAuthentication(header, session);
       this.authorizationHeader = header;
       this.sessionSubject.next(session);
       return session;
     }));
+  }
+
+  refreshSession(): void {
+    const header = this.authorizationHeader;
+    if (!header) return;
+    this.http.get<AuthMeResponse>(`${environment.apiUrl}/auth/me`, {
+      headers: { Authorization: header }
+    }).subscribe({
+      next: (account) => {
+        const current = this.currentUser;
+        if (!current || this.authorizationHeader !== header) return;
+        const session = this.toSession(account, current);
+        this.persistAuthentication(header, session);
+        this.sessionSubject.next(session);
+      },
+      error: () => {
+        // Keep the existing session if background refresh fails transiently.
+      }
+    });
+  }
+
+  private toSession(account: AuthMeResponse, existing?: UserSession): UserSession {
+    return {
+      id: account.id ?? account._demoId ?? existing?.id,
+      name: account.name ?? existing?.name ?? '',
+      email: account.username ?? existing?.email ?? account.name,
+      tenantName: account.tenantName ?? existing?.tenantName,
+      role: account.role ?? existing?.role ?? '',
+      resources: account.resources,
+      actions: account.actions,
+      permissions: existing?.permissions ?? '',
+      businessUnit: existing?.businessUnit ?? '',
+      status: existing?.status ?? 'Active',
+      authenticatedAt: existing?.authenticatedAt ?? new Date().toISOString()
+    };
   }
 
   signOut(): void {

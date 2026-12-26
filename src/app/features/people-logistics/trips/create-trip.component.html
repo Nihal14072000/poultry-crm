@@ -74,13 +74,17 @@
             @if (!availableSupervisors.length) { <small class="field-hint">No active supervisors are available to you.</small> }
           </label>
           <label><span class="field-label">Route @if (!isOpenTrip) { <span class="required">*</span> }</span>
-            <input name="route" type="text" list="saved-trip-routes" maxlength="120" autocomplete="off" [placeholder]="isOpenTrip ? 'Optional route name' : 'Select or enter route name'" [(ngModel)]="route">
-            <datalist id="saved-trip-routes">
-              @for (savedRoute of savedRoutes; track savedRoute) { <option [value]="savedRoute"></option> }
-            </datalist>
-            <small class="field-hint">{{ isOpenTrip ? 'Optional for open trips.' : (savedRoutes.length ? 'Choose a saved route or enter a new route name.' : 'Routes are not configured as a master list yet. Enter a route name.') }}</small>
-            @if (submitted && !isOpenTrip && !route.trim()) { <small class="field-error">Enter a route name.</small> }
-            @if (submitted && route.trim().length > 120) { <small class="field-error">Enter a route name of 120 characters or fewer.</small> }
+            <select name="route" [required]="!isOpenTrip" [ngModel]="selectedRouteId" (ngModelChange)="onRouteChange($event)">
+              <option value="">{{ isOpenTrip ? 'Optional route' : 'Select route' }}</option>
+              @if (legacyRouteName && selectedRouteId === '__legacy__') {
+                <option value="__legacy__">{{ legacyRouteName }} (Existing)</option>
+              }
+              @for (savedRoute of availableRouteOptions; track savedRoute.id) {
+                <option [value]="savedRoute.id">{{ savedRoute.name }}</option>
+              }
+            </select>
+            <small class="field-hint">{{ isOpenTrip ? 'Optional for open trips.' : (availableRouteOptions.length ? 'Select a route configured in Routes master.' : 'No active routes configured yet. Add routes under Entities -> Routes.') }}</small>
+            @if (submitted && !isOpenTrip && (!selectedRouteId || (selectedRouteId === '__legacy__' && !route.trim()))) { <small class="field-error">Select a route.</small> }
           </label>
           <label class="date-field"><span class="field-label">Trip date <span class="required">*</span></span>
             <input name="tripDate" type="date" required [(ngModel)]="tripDate">

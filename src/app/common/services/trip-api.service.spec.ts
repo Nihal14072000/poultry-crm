@@ -82,8 +82,17 @@ describe('TripApiService', () => {
       { id: 2, name: 'Culls', isActive: true, isDeleted: false },
       { id: 3, name: 'Feed', isActive: true, isDeleted: false }
     ]);
+    http.expectOne('http://localhost:8080/api/routes').flush([
+      { id: 9, name: 'Pune - Mumbai', isActive: true, isDeleted: false },
+      { id: 10, name: 'Inactive Route', isActive: false, isDeleted: false }
+    ]);
 
     const options = await result;
+    expect(options.routes).toEqual([{ id: 9, name: 'Pune - Mumbai' }]);
+    expect(options.allRoutes).toEqual([
+      { id: 10, name: 'Inactive Route', isActive: false },
+      { id: 9, name: 'Pune - Mumbai', isActive: true }
+    ]);
     expect(options.drivers).toEqual([{
       _demoId: '12', name: 'Asha Patil', address: 'Nashik', number: 'DL-12', status: 'Active'
     }]);
@@ -647,5 +656,26 @@ describe('TripApiService', () => {
     await expectAsync(service.insertTrip(invalidInput, options))
       .toBeRejectedWithError('The backend order API requires whole-number quantities.');
     http.expectNone('http://localhost:8080/api/trips/insert');
+  });
+
+  it('resolves routeId to the configured route name when inserting a trip', async () => {
+    const optionsWithRoutes: TripFormOptions = {
+      ...options,
+      routes: [{ id: 9, name: 'Pune - Mumbai' }],
+      allRoutes: [{ id: 9, name: 'Pune - Mumbai', isActive: true }]
+    };
+    const result = service.insertTrip({ ...input, routeId: '9', route: '' }, optionsWithRoutes);
+    const request = http.expectOne('http://localhost:8080/api/trips/insert');
+
+    expect(request.request.method).toBe('POST');
+    expect(request.request.body['routeId']).toBe(9);
+    expect(request.request.body['route']).toBe('Pune - Mumbai');
+    request.flush({ tripId: 108, date: '2026-10-23', routeId: 9, route: 'Pune - Mumbai', status: 'Assigned' });
+
+    await expectAsync(result).toBeResolvedTo(jasmine.objectContaining({
+      _demoId: '108',
+      routeId: '9',
+      route: 'Pune - Mumbai'
+    }));
   });
 });

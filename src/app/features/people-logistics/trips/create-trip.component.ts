@@ -48,6 +48,7 @@ interface TripFormDraft {
   selectedVehicleId: string;
   selectedDriverId: string;
   selectedLabourId?: string;
+  selectedRouteId?: string;
   route: string;
   tripDate: string;
   vendorPickups: VendorPickupForm[];
@@ -72,6 +73,7 @@ function isTripFormDraft(value: unknown): value is TripFormDraft {
     (value['tripType'] !== undefined && value['tripType'] !== 'STANDARD' && value['tripType'] !== 'OPEN') ||
     !['selectedSupervisorId', 'selectedVehicleId', 'selectedDriverId', 'route', 'tripDate'].every((key) => typeof value[key] === 'string') ||
     (value['selectedLabourId'] !== undefined && typeof value['selectedLabourId'] !== 'string') ||
+    (value['selectedRouteId'] !== undefined && typeof value['selectedRouteId'] !== 'string') ||
     !Number.isSafeInteger(value['nextPickupKey']) || !Number.isSafeInteger(value['nextDeliveryKey']) ||
     !Array.isArray(value['vendorPickups']) || !Array.isArray(value['deliveryStops'])) return false;
 
@@ -131,10 +133,13 @@ export class CreateTripComponent implements OnInit {
   deliveryStops: VendorDeliveryForm[] = [emptyDeliveryStop(1)];
   selectedSupervisorId = '';
   private formOptions?: TripFormOptions;
-  savedRoutes: string[] = [];
+  activeRoutes: Array<{ id: number; name: string }> = [];
+  allRoutes: Array<{ id: number; name: string; isActive: boolean }> = [];
   selectedVehicleId = '';
   selectedDriverId = '';
   selectedLabourId = '';
+  selectedRouteId = '';
+  legacyRouteName = '';
   tripType: 'STANDARD' | 'OPEN' = 'STANDARD';
   route = '';
   tripDate = today();
@@ -192,10 +197,8 @@ export class CreateTripComponent implements OnInit {
         ((options.allOrderTypes ?? []).length ? (options.allOrderTypes ?? []) : this.activeOrderTypes)
           .map((ot) => [Number(ot.id), { id: Number(ot.id), name: ot.name }])
       );
-      this.savedRoutes = [...new Set(options.trips
-        .filter((record) => this.rolePermissions.canAccessRecord('trips', record))
-        .map((record) => String(record['route'] ?? '').trim())
-        .filter(Boolean))];
+      this.activeRoutes = [...(options.routes ?? [])];
+      this.allRoutes = [...(options.allRoutes ?? options.routes?.map((r) => ({ ...r, isActive: true })) ?? [])];
       const feedUnits = [...new Set(products.records.filter((record) =>
         String(record['category'] ?? '').toLowerCase() === 'feed' &&
         String(record['status'] ?? '').toLowerCase() === 'active' &&
@@ -213,7 +216,24 @@ export class CreateTripComponent implements OnInit {
         this.selectedVehicleId = String(trip['vehicleId'] ?? '');
         this.selectedDriverId = String(trip['driverId'] ?? '');
         this.selectedLabourId = String(trip['labourId'] ?? '');
-        this.route = String(trip['route'] ?? '');
+        const existingRouteName = String(trip['route'] ?? '').trim();
+        const existingRouteId = String(trip['routeId'] ?? '').trim();
+        const matchedRoute = existingRouteId
+          ? this.allRoutes.find((item) => String(item.id) === existingRouteId)
+          : (existingRouteName ? this.allRoutes.find((item) => item.name.toLowerCase() === existingRouteName.toLowerCase()) : undefined);
+        if (matchedRoute) {
+          this.selectedRouteId = String(matchedRoute.id);
+          this.legacyRouteName = '';
+          this.route = matchedRoute.name;
+        } else if (existingRouteName) {
+          this.selectedRouteId = '__legacy__';
+          this.legacyRouteName = existingRouteName;
+          this.route = existingRouteName;
+        } else {
+          this.selectedRouteId = '';
+          this.legacyRouteName = '';
+          this.route = '';
+        }
         this.selectedSupervisorId = String(trip['supervisorId'] ?? '');
         try {
           const savedStops: unknown = JSON.parse(String(trip['vendorDeliveries'] ?? '[]'));
@@ -323,6 +343,7 @@ export class CreateTripComponent implements OnInit {
       selectedVehicleId: this.selectedVehicleId,
       selectedDriverId: this.selectedDriverId,
       selectedLabourId: this.selectedLabourId,
+      selectedRouteId: this.selectedRouteId,
       route: this.route,
       tripDate: this.tripDate,
       vendorPickups: this.vendorPickups,
@@ -365,6 +386,7 @@ export class CreateTripComponent implements OnInit {
     this.selectedVehicleId = draft.selectedVehicleId;
     this.selectedDriverId = draft.selectedDriverId;
     this.selectedLabourId = draft.selectedLabourId ?? '';
+    this.selectedRouteId = draft.selectedRouteId ?? '';
     this.route = draft.route;
     this.tripDate = draft.tripDate;
     this.vendorPickups = draft.vendorPickups.map((pickup) => {
@@ -882,6 +904,28 @@ export class CreateTripComponent implements OnInit {
     return this.vendorPickups.some((pickup) => this.vendorError(pickup) !== '');
   }
 
+  get availableRouteOptions(): Array<{ id: number; name: string }> {
+    const selectedId = Number(this.selectedRouteId);
+    if (Number.isSafeInteger(selectedId) && selectedId > 0 && !this.activeRoutes.some((item) => item.id === selectedId)) {
+      const inactiveSelected = this.allRoutes.find((item) => item.id === selectedId);
+      if (inactiveSelected) {
+        return [...this.activeRoutes, { id: inactiveSelected.id, name: `${inactiveSelected.name} (Inactive)` }]
+          .sort((a, b) => a.name.localeCompare(b.name));
+      }
+    }
+    return this.activeRoutes;
+  }
+
+  onRouteChange(routeId: string): void {
+    this.selectedRouteId = routeId;
+    if (routeId === '__legacy__') {
+      this.route = this.legacyRouteName;
+      return;
+    }
+    const matched = this.allRoutes.find((item) => String(item.id) === String(routeId));
+    this.route = matched ? matched.name : '';
+  }
+
   cancel(): void {
     void this.router.navigateByUrl('/people-logistics/trips');
   }
@@ -894,9 +938,12 @@ export class CreateTripComponent implements OnInit {
       this.errorMessage = 'Trip reference data is unavailable. Reload the page before saving.';
       return;
     }
+    const hasSelectedRoute = this.selectedRouteId === '__legacy__'
+      ? !!this.route.trim()
+      : !!this.selectedRouteId.trim();
     const missingRequiredAssignments = !this.isOpenTrip && (
       !this.selectedVehicleId || !this.selectedDriverId || !this.selectedLabourId ||
-      !this.route.trim() || !this.selectedSupervisorId
+      !hasSelectedRoute || !this.selectedSupervisorId
     );
     if (missingRequiredAssignments || this.route.trim().length > 120 ||
       !this.tripDate || !this.vendorPickups.length || this.hasPickupError || this.capacityError ||
@@ -919,6 +966,7 @@ export class CreateTripComponent implements OnInit {
         vehicleId: this.selectedVehicleId,
         driverId: this.selectedDriverId,
         labourId: this.selectedLabourId,
+        routeId: this.selectedRouteId && this.selectedRouteId !== '__legacy__' ? this.selectedRouteId : undefined,
         route: this.route,
         vendorPickups: this.vendorPickups,
         supervisorId: this.selectedSupervisorId,

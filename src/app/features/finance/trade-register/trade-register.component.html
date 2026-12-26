@@ -9,6 +9,11 @@
       <button class="button button-primary" type="button" (click)="downloadExcel()" [disabled]="exportLoading || !hasValidDateRange">
         {{ exportLoading ? 'Exporting…' : 'Download Excel' }}
       </button>
+      @if (registerType === 'sales') {
+        <button class="button button-secondary" type="button" (click)="downloadMultiItemExcel()" [disabled]="multiItemExportLoading || !hasValidDateRange">
+          {{ multiItemExportLoading ? 'Exporting…' : 'Export Excel New' }}
+        </button>
+      }
       <button class="button button-secondary" type="button" (click)="loadRows()" [disabled]="loading">↻ Refresh</button>
     </div>
   </div>

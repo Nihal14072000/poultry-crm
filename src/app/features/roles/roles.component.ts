@@ -18,6 +18,7 @@ const AVAILABLE_SCREENS = [
   { key: 'suppliers', label: 'Buying parties' },
   { key: 'vendor-destinations', label: 'Selling parties' },
   { key: 'order-types', label: 'Order types' },
+  { key: 'routes', label: 'Routes' },
   { key: 'vehicles', label: 'Vehicles' },
   { key: 'trips', label: 'Trips' },
   { key: 'deliveries', label: 'Deliveries' },

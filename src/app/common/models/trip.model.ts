@@ -17,6 +17,7 @@ export interface CreateTripInput {
   vehicleId: string;
   driverId: string;
   labourId?: string;
+  routeId?: string;
   route: string;
   vendorPickups: VendorPickupInput[];
   supervisorId?: string;
