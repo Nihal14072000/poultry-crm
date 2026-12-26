@@ -1,0 +1,96 @@
+<main class="routes-page">
+  <header class="page-heading">
+    <div>
+      <div class="eyebrow">ENTITIES <span>/</span> ROUTES</div>
+      <h1>Routes</h1>
+      <p>Create, update, and manage delivery routes assigned to trips.</p>
+    </div>
+  </header>
+
+  @if (canCreate || (editingId !== null && canUpdate)) {
+    <section class="panel">
+      <h2>{{ editingId !== null ? 'Edit route' : 'Add route' }}</h2>
+      <form class="route-form" (ngSubmit)="saveRoute()">
+        <label class="field">
+          <span>Name <span class="required">*</span></span>
+          <input name="routeName" maxlength="120" [(ngModel)]="name" placeholder="e.g. Pune - Kolhapur" [disabled]="saving">
+        </label>
+        <label class="field status-field">
+          <span>Status</span>
+          <select name="routeActive" [(ngModel)]="isActive" [disabled]="saving">
+            <option [ngValue]="true">Active</option>
+            <option [ngValue]="false">Inactive</option>
+          </select>
+        </label>
+        <div class="form-actions">
+          <button class="button button-primary" type="submit" [disabled]="saving">
+            {{ saving ? 'Saving…' : editingId !== null ? 'Update route' : 'Create route' }}
+          </button>
+          @if (editingId !== null) {
+            <button class="button button-secondary" type="button" (click)="cancelEdit()" [disabled]="saving">Cancel</button>
+          }
+        </div>
+      </form>
+      @if (error) {
+        <p class="feedback error" role="alert">{{ error }}</p>
+      }
+    </section>
+  }
+
+  <section class="panel">
+    <div class="panel-header">
+      <h2>All routes ({{ filteredRoutes.length }})</h2>
+      <div class="toolbar">
+        <input type="search" [(ngModel)]="query" placeholder="Search routes">
+        <select [(ngModel)]="statusFilter" aria-label="Filter by status">
+          <option value="">All statuses</option>
+          <option value="Active">Active</option>
+          <option value="Inactive">Inactive</option>
+        </select>
+      </div>
+    </div>
+
+    @if (loading) {
+      <p class="empty">Loading routes…</p>
+    } @else if (!filteredRoutes.length) {
+      <p class="empty">No routes found.</p>
+    } @else {
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>NAME</th>
+              <th>STATUS</th>
+              <th>CREATED</th>
+              <th>ACTION</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (item of filteredRoutes; track item.id) {
+              <tr>
+                <td><strong>{{ item.name }}</strong></td>
+                <td>
+                  <span class="status status-pill" [ngClass]="(item.isActive === false ? 'Inactive' : 'Active') | statusPill">
+                    {{ item.isActive === false ? 'Inactive' : 'Active' }}
+                  </span>
+                </td>
+                <td>{{ item.createDate ? (item.createDate | date:'mediumDate') : '—' }}</td>
+                <td>
+                  @if (canUpdate) {
+                    <button class="link-button" type="button" (click)="startEdit(item)" [disabled]="saving">Edit</button>
+                  }
+                  @if (canDelete) {
+                    <button class="link-button danger" type="button" (click)="deleteRoute(item)" [disabled]="saving">Delete</button>
+                  }
+                  @if (!canUpdate && !canDelete) {
+                    <span>—</span>
+                  }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  </section>
+</main>

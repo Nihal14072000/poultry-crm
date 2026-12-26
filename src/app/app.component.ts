@@ -1,4 +1,4 @@
-import { ChangeDetectorRef, Component } from '@angular/core';
+import { ChangeDetectorRef, Component, OnInit } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
@@ -17,7 +17,7 @@ import { TenantConfigService } from './common/services/tenant-config.service';
   templateUrl: './app.component.html',
   styleUrl: './app.component.css'
 })
-export class AppComponent {
+export class AppComponent implements OnInit {
   mobileNavigationOpen = false;
 
   constructor(
@@ -32,6 +32,10 @@ export class AppComponent {
       .subscribe(() => {
         this.cdr.markForCheck();
       });
+  }
+
+  ngOnInit(): void {
+    this.auth.refreshSession?.();
   }
 
   readonly expandedGroups: Record<string, boolean> = Object.fromEntries(
@@ -111,7 +115,8 @@ export class AppComponent {
         { label: 'Sundry Creditors', path: '/people-logistics/buying-parties', icon: 'suppliers' },
         { label: 'Sundry Debtors', path: '/people-logistics/selling-parties', icon: 'customers' },
         { label: 'Vehicles', path: '/people-logistics/vehicles', icon: 'fleet' },
-        { label: 'Order types', path: '/people-logistics/order-types', icon: 'orders' }
+        { label: 'Order types', path: '/people-logistics/order-types', icon: 'orders' },
+        { label: 'Routes', path: '/people-logistics/routes', icon: 'dispatch' }
       ]
     },
     {

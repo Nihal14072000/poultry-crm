@@ -245,4 +245,13 @@ export class FinanceApiService {
       })
     );
   }
+
+  salesRegisterMultiItemExcelBlob(fromDate: string, toDate: string): Promise<Blob> {
+    return firstValueFrom(
+      this.http.get(`${this.baseUrl}/finance/sales-register/multi-item-excel`, {
+        params: this.params({ fromDate, toDate }),
+        responseType: 'blob'
+      })
+    );
+  }
 }

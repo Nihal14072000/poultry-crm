@@ -26,6 +26,9 @@ export class RolePermissionService {
     if (['Booker', 'Supervisor', 'Labour'].includes(user.role)) {
       return canRoleAccess(user.role, resource, action);
     }
+    if (user.role === 'Organization Admin' && resource === 'routes') {
+      return canRoleAccess(user.role, resource, action);
+    }
     if (Array.isArray(user.resources)) {
       if (!user.resources.includes(resource)) return false;
       return action === 'read' || !!user.actions?.[action]?.includes(resource);
