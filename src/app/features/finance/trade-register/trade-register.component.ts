@@ -32,7 +32,6 @@ export class TradeRegisterComponent implements OnInit {
   fromDate = TradeRegisterComponent.defaultMonthStart();
   toDate = TradeRegisterComponent.defaultToday();
   exportLoading = false;
-  multiItemExportLoading = false;
   exportError = '';
 
   constructor(
@@ -127,9 +126,9 @@ export class TradeRegisterComponent implements OnInit {
     this.exportLoading = true;
     this.exportError = '';
     try {
-      const blob = await this.financeApi.tradeRegisterExcelBlob(this.registerType, this.fromDate, this.toDate);
+      const blob = await this.financeApi.tradeRegisterMultiItemExcelBlob(this.registerType, this.fromDate, this.toDate);
       const url = URL.createObjectURL(blob);
-      const prefix = this.registerType === 'purchase' ? 'purchase-register' : 'sales-register';
+      const prefix = this.registerType === 'purchase' ? 'multi-item-purchase' : 'multi-item-sales';
       const anchor = document.createElement('a');
       anchor.href = url;
       anchor.download = `${prefix}-${this.fromDate}-to-${this.toDate}.xlsx`;
@@ -141,31 +140,6 @@ export class TradeRegisterComponent implements OnInit {
       this.exportError = error instanceof Error ? error.message : `Unable to export ${this.title.toLowerCase()} Excel.`;
     } finally {
       this.exportLoading = false;
-    }
-  }
-
-  async downloadMultiItemExcel(): Promise<void> {
-    if (this.registerType !== 'sales' || this.multiItemExportLoading) return;
-    if (!this.hasValidDateRange) {
-      this.exportError = 'Select a valid From Date and To Date.';
-      return;
-    }
-    this.multiItemExportLoading = true;
-    this.exportError = '';
-    try {
-      const blob = await this.financeApi.salesRegisterMultiItemExcelBlob(this.fromDate, this.toDate);
-      const url = URL.createObjectURL(blob);
-      const anchor = document.createElement('a');
-      anchor.href = url;
-      anchor.download = `multi-item-sales-${this.fromDate}-to-${this.toDate}.xlsx`;
-      document.body.appendChild(anchor);
-      anchor.click();
-      anchor.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
-    } catch (error) {
-      this.exportError = error instanceof Error ? error.message : 'Unable to export multi-item sales Excel.';
-    } finally {
-      this.multiItemExportLoading = false;
     }
   }
 

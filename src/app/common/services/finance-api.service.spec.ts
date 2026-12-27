@@ -112,14 +112,42 @@ describe('FinanceApiService', () => {
       paymentDate: '2026-11-05',
       paymentMethod: 'BANK_TRANSFER',
       status: 'PENDING',
-      buyingPartyId: 7,
+      sellingPartyId: 7,
       externalReference: 'REF-12'
     });
-    request.flush({ id: 12, externalReference: 'REF-12', buyingPartyId: 7 });
+    request.flush({ id: 12, externalReference: 'REF-12', sellingPartyId: 7 });
 
     await expectAsync(updated).toBeResolvedTo({
-      id: 12, externalReference: 'REF-12', buyingPartyId: 7, reference: 'REF-12', partyId: 7, partyRole: 'BUYING'
+      id: 12, externalReference: 'REF-12', sellingPartyId: 7, reference: 'REF-12', partyId: 7, partyRole: 'SELLING'
     });
+  });
+
+  it('maps BUYER_RECEIPT without partyRole to sellingPartyId when creating a payment', async () => {
+    const created = service.createPayment({
+      paymentType: 'BUYER_RECEIPT',
+      partyId: 145,
+      amount: 500,
+      paymentDate: '2026-12-27',
+      paymentMethod: 'UPI',
+      reference: 'UPI-145',
+      status: 'COMPLETED'
+    });
+    const request = http.expectOne('http://localhost:8080/api/payments');
+    expect(request.request.method).toBe('POST');
+    expect(request.request.body).toEqual({
+      paymentType: 'BUYER_RECEIPT',
+      amount: 500,
+      paymentDate: '2026-12-27',
+      paymentMethod: 'UPI',
+      status: 'COMPLETED',
+      sellingPartyId: 145,
+      externalReference: 'UPI-145'
+    });
+    request.flush({ id: 99, paymentType: 'BUYER_RECEIPT', sellingPartyId: 145, externalReference: 'UPI-145' });
+
+    await expectAsync(created).toBeResolvedTo(jasmine.objectContaining({
+      id: 99, partyId: 145, partyRole: 'SELLING', sellingPartyId: 145
+    }));
   });
 
   it('uses the selected party entity for seller payout payments', async () => {

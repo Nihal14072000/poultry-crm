@@ -2,9 +2,8 @@
   <header class="page-heading">
     <div>
       <div class="eyebrow">FINANCE <span>/</span> PAYMENT TRACKING</div>
-      <h1>{{ view === 'record' ? 'Record a payment' : view === 'allocate' ? 'Allocate payment' : view === 'trip-summary'
-        ? 'Trip payment summary' : view === 'receivables' ? 'Buyer receivables' : view === 'payables' ? 'Seller
-        payables' : view === 'payments' ? 'Payment history' : 'Finance dashboard' }} <app-info-popover title="Receipts, payouts & allocations" content="Buyer receipts record money collected; seller payouts record money paid. Only completed payments can be allocated, and an allocation must match the selected payment's buyer or seller settlement. Review receivables and payables to track the remaining balances." /></h1>
+      <h1>{{ view === 'record' ? 'Record a payment' : view === 'receivables' ? 'Buyer receivables' : view === 'payables' ? 'Seller
+        payables' : view === 'payments' ? 'Payment history' : 'Finance dashboard' }} <app-info-popover title="Receipts & payouts" content="Buyer receipts record money collected; seller payouts record money paid. Completed payments count toward party balances and open dues." /></h1>
       <p>Trip settlements, receipts and payouts from the payment API.</p>
     </div>
     <div class="actions"><a class="button secondary" routerLink="/finance/payments">Payment history</a>@if
@@ -22,8 +21,8 @@
         (ngModelChange)="changeTrip()">
         <option value="">All parties</option>@for (party of parties; track party['_demoId']) { <option
           [value]="party['_demoId']">{{ party['name'] }}</option> }
-      </select></label> } @if (view !== 'trip-summary' && view !== 'allocate') { <label class="search">Search<input
-        type="search" [(ngModel)]="query" (ngModelChange)="applyPaymentFilters()" placeholder="Search transactions"></label> } @if (view === 'payments') {
+      </select></label> } <label class="search">Search<input
+        type="search" [(ngModel)]="query" (ngModelChange)="applyPaymentFilters()" placeholder="Search transactions"></label>@if (view === 'payments') {
     <label>Status<select [(ngModel)]="statusFilter" (ngModelChange)="applyPaymentFilters()">
         <option value="">All statuses</option>@for (status of statuses; track status) { <option [value]="status">{{
           status }}</option> }
@@ -72,9 +71,10 @@
       *ngTemplateOutlet="settlementTable; context: {$implicit: filtered}"></ng-container></section>
   } @else if (view === 'payments') { <section class="panel">
     <div class="panel-head">
-      <h2>Transactions</h2><div class="payment-panel-actions"><a class="text-link" routerLink="/finance/allocate">Allocate completed payment</a></div>
+      <h2>Transactions</h2>
     </div>
-    <table>
+    <div class="table-scroll">
+    <table class="payment-history-table">
       <thead>
         <tr>
           <th>PARTY</th>
@@ -84,7 +84,7 @@
           <th>TYPE</th>
           <th>REF</th>
           <th>STATUS</th>
-          <th>ACTIONS</th>
+          <th class="payment-actions-col">ACTIONS</th>
         </tr>
       </thead>
       <tbody>@for (payment of payments; track id(payment)) { <tr>
@@ -104,6 +104,7 @@
           <td colspan="8" class="empty">No payment transactions match the current filters.</td>
         </tr> }</tbody>
     </table>
+    </div>
     @if (payments.length) {
       <div class="pagination-bar" aria-label="Payment history pagination">
         <span class="pagination-summary">Showing {{ rangeStart }}–{{ rangeEnd }} of {{ totalElements }} transactions</span>
@@ -170,47 +171,12 @@
             track status) { <option [value]="status">{{ status }}</option> }</select></label><label>Reference<input
             [(ngModel)]="form.reference" name="reference" maxlength="120"></label><label class="wide">Note<textarea
             [(ngModel)]="form.note" name="note" maxlength="500"></textarea></label></div>
-      <p class="muted">Only completed payments can be allocated.</p><button class="button primary"
+      <p class="muted">Only completed payments count toward party balances.</p><button class="button primary"
         [disabled]="saving || !permissions.can('payments','create')">{{ saving ? 'Saving…' : 'Record payment'
         }}</button>
     </form>
   </section>
-  } @else if (view === 'allocate') { <section class="panel form-panel"><label>Completed payment<select
-        [(ngModel)]="selectedPaymentId" (ngModelChange)="allocations={}">
-        <option value="">Select payment</option>@for (payment of completedPayments; track id(payment)) { <option
-          [value]="id(payment)">{{ text(payment,'reference','paymentReference') || id(payment) }} · {{
-          money(payment,'amount') | currency:'INR':'symbol':'1.0-0':'en-IN' }}</option> }
-      </select></label>@if (selectedPayment) { <p class="remaining">Remaining to allocate: <strong>{{ paymentRemaining |
-        currency:'INR':'symbol':'1.0-0':'en-IN' }}</strong></p>
-    <table>
-      <thead>
-        <tr>
-          <th>TRIP / ORDER</th>
-          <th>PARTY</th>
-          <th>BALANCE</th>
-          <th>ALLOCATE</th>
-        </tr>
-      </thead>
-      <tbody>@for (settlement of settlements; track id(settlement)) { @if (allocationAllowed(settlement)) { <tr>
-          <td>{{ text(settlement,'tripNumber','tripId') }} · {{ text(settlement,'orderNumber','orderId') }}</td>
-          <td>{{ text(settlement,'buyerName','sellerName','buyingPartyName','sellingPartyName') }}</td>
-          <td class="money">{{ money(settlement,'outstandingBalance','balance') |
-            currency:'INR':'symbol':'1.0-0':'en-IN' }}</td>
-          <td><input type="number" min="0" [max]="money(settlement,'outstandingBalance','balance')" step="0.01"
-              [(ngModel)]="allocations[id(settlement)]"></td>
-        </tr> } } @empty { <tr>
-          <td colspan="4" class="empty">No matching settlements are available.</td>
-        </tr> }</tbody>
-    </table><button class="button primary" [disabled]="saving || paymentRemaining < 0" (click)="submitAllocations()">{{
-      saving ? 'Allocating…' : 'Save allocations' }}</button> } @else { <p class="empty">Select a completed payment. The
-      list only shows settlements for its matching buyer or seller.</p> }
-  </section>
-  } @else { <section class="panel">@if (!tripId) { <p class="empty">Select a trip to load its payment summary.</p> }
-    @else if (summary) { <div class="metrics summary">@for (key of
-      ['collections','payouts','buyerOutstanding','sellerOutstanding','brokerage']; track key) { <article><span>{{ key
-          === 'buyerOutstanding' ? 'Buyer outstanding' : key === 'sellerOutstanding' ? 'Seller outstanding' : key
-          }}</span><strong>{{ money(summary,key,key + 'Amount') | currency:'INR':'symbol':'1.0-0':'en-IN' }}</strong>
-      </article> }</div> } @else { <p class="empty">No summary is available for this trip.</p> }</section> }
+  }
 </main>
 
 <ng-template #settlementTable let-rows>

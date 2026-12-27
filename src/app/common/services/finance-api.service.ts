@@ -110,7 +110,7 @@ export class FinanceApiService {
     const { partyId, partyRole, reference, ...payment } = input;
     return firstValueFrom(this.http.post<FinanceRecord>(`${this.baseUrl}/payments`, {
       ...payment,
-      ...(partyRole === 'BUYING' || (!partyRole && input.paymentType === 'BUYER_RECEIPT') ? { buyingPartyId: partyId } : { sellingPartyId: partyId }),
+      ...this.partyIdPayload(partyId, partyRole, input.paymentType),
       externalReference: reference
     })).then(row => this.paymentRow(row));
   }
@@ -119,10 +119,19 @@ export class FinanceApiService {
     return firstValueFrom(this.http.put<FinanceRecord>(`${this.baseUrl}/payments/${encodeURIComponent(id)}`, {
       ...payment,
       ...(partyId !== undefined && (partyRole || input.paymentType)
-        ? partyRole === 'BUYING' || (!partyRole && input.paymentType === 'BUYER_RECEIPT') ? { buyingPartyId: partyId } : { sellingPartyId: partyId }
+        ? this.partyIdPayload(partyId, partyRole, input.paymentType)
         : {}),
       ...(reference !== undefined ? { externalReference: reference } : {})
     })).then(row => this.paymentRow(row));
+  }
+
+  private partyIdPayload(
+    partyId: number,
+    partyRole?: 'BUYING' | 'SELLING',
+    paymentType?: PaymentType
+  ): { buyingPartyId?: number; sellingPartyId?: number } {
+    const isBuyingParty = partyRole === 'BUYING' || (!partyRole && paymentType === 'SELLER_PAYOUT');
+    return isBuyingParty ? { buyingPartyId: partyId } : { sellingPartyId: partyId };
   }
   deletePayment(id: string): Promise<void> {
     return firstValueFrom(this.http.delete<void>(`${this.baseUrl}/payments/${encodeURIComponent(id)}`));
@@ -247,8 +256,13 @@ export class FinanceApiService {
   }
 
   salesRegisterMultiItemExcelBlob(fromDate: string, toDate: string): Promise<Blob> {
+    return this.tradeRegisterMultiItemExcelBlob('sales', fromDate, toDate);
+  }
+
+  tradeRegisterMultiItemExcelBlob(registerType: 'sales' | 'purchase', fromDate: string, toDate: string): Promise<Blob> {
+    const segment = registerType === 'purchase' ? 'purchase-register' : 'sales-register';
     return firstValueFrom(
-      this.http.get(`${this.baseUrl}/finance/sales-register/multi-item-excel`, {
+      this.http.get(`${this.baseUrl}/finance/${segment}/multi-item-excel`, {
         params: this.params({ fromDate, toDate }),
         responseType: 'blob'
       })
