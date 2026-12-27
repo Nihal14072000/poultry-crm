@@ -125,7 +125,6 @@ export class AppComponent implements OnInit {
         { label: 'Receivables', path: '/finance/receivables', icon: 'receivables' },
         { label: 'Payables', path: '/finance/payables', icon: 'payables' },
         { label: 'Payments', path: '/finance/payments', icon: 'payments' },
-        { label: 'Trip payment summary', path: '/finance/trip-summary', icon: 'finance' },
         { label: 'Expenses', path: '/finance/expenses', icon: 'expenses' },
         { label: 'Sales register', path: '/finance/sales-register', icon: 'sales' },
         { label: 'Purchase register', path: '/finance/purchase-register', icon: 'orders' },
@@ -161,7 +160,6 @@ export class AppComponent implements OnInit {
       '/people-logistics/trips',
       '/people-logistics/deliveries',
       '/people-logistics/vehicles',
-      '/finance/trip-summary',
       '/finance/sales-register',
       '/finance/purchase-register'
     ]);

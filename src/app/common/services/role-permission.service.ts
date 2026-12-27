@@ -49,8 +49,7 @@ export class RolePermissionService {
       path === '/people-logistics/overview' ||
       path.startsWith('/people-logistics/trips') ||
       path.startsWith('/people-logistics/deliveries') ||
-      path.startsWith('/people-logistics/vehicles') ||
-      path === '/finance/trip-summary';
+      path.startsWith('/people-logistics/vehicles');
     const isAllowedByFlags = (path: string) =>
       (logisticsEnabled || !isLogisticsRoute(path)) &&
       (layerErpEnabled || !path.startsWith('/layer/'));

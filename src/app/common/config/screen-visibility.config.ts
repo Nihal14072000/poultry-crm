@@ -259,7 +259,6 @@ export const navigationScreenResources: Record<string, ScreenResource> = {
   '/finance/receivables': 'receivables',
   '/finance/payables': 'payables',
   '/finance/payments': 'payments',
-  '/finance/trip-summary': 'finance',
   '/finance/sales-register': 'finance',
   '/finance/purchase-register': 'finance',
   '/finance/tally-sync': 'finance',
