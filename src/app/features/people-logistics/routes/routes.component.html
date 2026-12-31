@@ -13,7 +13,15 @@
       <form class="route-form" (ngSubmit)="saveRoute()">
         <label class="field">
           <span>Name <span class="required">*</span></span>
-          <input name="routeName" maxlength="120" [(ngModel)]="name" placeholder="e.g. Pune - Kolhapur" [disabled]="saving">
+          <input name="routeName" maxlength="120" [(ngModel)]="name" placeholder="e.g. Bagewadi" [disabled]="saving">
+        </label>
+        <label class="field prefix-field">
+          <span>Bill prefix</span>
+          <input name="routeBillPrefix" maxlength="20" [(ngModel)]="billPrefix" placeholder="e.g. BG" [disabled]="saving">
+        </label>
+        <label class="field sequence-field">
+          <span>Last sequence</span>
+          <input name="routeBillSequence" type="number" min="0" step="1" [(ngModel)]="billSequence" [disabled]="saving">
         </label>
         <label class="field status-field">
           <span>Status</span>
@@ -60,6 +68,8 @@
           <thead>
             <tr>
               <th>NAME</th>
+              <th>BILL PREFIX</th>
+              <th>LAST SEQ</th>
               <th>STATUS</th>
               <th>CREATED</th>
               <th>ACTION</th>
@@ -69,6 +79,8 @@
             @for (item of filteredRoutes; track item.id) {
               <tr>
                 <td><strong>{{ item.name }}</strong></td>
+                <td>{{ item.billPrefix || '—' }}</td>
+                <td>{{ item.billSequence ?? 0 }}</td>
                 <td>
                   <span class="status status-pill" [ngClass]="(item.isActive === false ? 'Inactive' : 'Active') | statusPill">
                     {{ item.isActive === false ? 'Inactive' : 'Active' }}

@@ -130,6 +130,33 @@ export interface DeliveryInvoiceRecord {
   updatedAt: string;
 }
 
+export interface TripRateItem {
+  partyRole: 'SELLING' | 'BUYING';
+  partyId: number;
+  partyName: string;
+  orderTypeId: number;
+  orderTypeName: string;
+  rate: number;
+  hasActualOrder: boolean;
+  hasProposedOrder: boolean;
+}
+
+export interface TripRatesData {
+  tripId: number;
+  tripNumber?: string;
+  date?: string;
+  route?: string;
+  status?: string;
+  items: TripRateItem[];
+}
+
+export interface TripRateUpdateItem {
+  partyRole: 'SELLING' | 'BUYING';
+  partyId: number;
+  orderTypeId: number;
+  rate: number;
+}
+
 export interface TripDeliveryData {
   trip: TripRecord;
   supplierPickups: TripVendorPickup[];
@@ -1520,6 +1547,18 @@ export class TripApiService {
     const parsed = Number(id);
     if (!Number.isSafeInteger(parsed) || parsed < 1) throw new Error('The trip or related record ID is invalid.');
     return parsed;
+  }
+
+  async getTripRates(tripId: string): Promise<TripRatesData> {
+    const id = this.parseId(tripId);
+    return await firstValueFrom(this.http.get<TripRatesData>(`${this.baseUrl}/trips/${id}/rates`));
+  }
+
+  async updateTripRates(tripId: string, items: TripRateUpdateItem[]): Promise<TripRatesData> {
+    const id = this.parseId(tripId);
+    return await firstValueFrom(
+      this.http.put<TripRatesData>(`${this.baseUrl}/trips/${id}/rates`, { items })
+    );
   }
 
   private isValidDate(value: string): boolean {

@@ -1545,33 +1545,29 @@ export class TripDeliveriesComponent implements OnInit {
     return this.tripInvoices.find((inv) => String(inv.vendorDeliveryId) === vendorDeliveryId);
   }
 
-  deliveryForPaymentParty(partyIdKey: string): TripRecord | undefined {
-    const [role, partyId] = partyIdKey.split(':', 2);
-    if (role !== 'SELLING' || !partyId) return undefined;
-    return this.deliveries.find((d) => String(d['vendorDestinationId'] ?? '') === partyId);
+  hasActualDeliveryRates(destination: TripRecord): boolean {
+    const destId = this.id(destination);
+    const destEntries = this.entries(destId);
+    if (!destEntries.length || this.deliveryRevenue(destId) <= 0) return false;
+    for (const entry of destEntries) {
+      for (const line of this.parseOrderLines(entry['orderLines'])) {
+        if ((line.quantity > 0 || line.weight > 0) && line.rate <= 0) {
+          return false;
+        }
+      }
+    }
+    return true;
   }
 
-  deliveryForPayment(payment: FinanceRecord): TripRecord | undefined {
-    const role = this.paymentPartyRole(payment);
-    const partyId = String(payment['partyId'] ?? payment['buyingPartyId'] ?? payment['sellingPartyId'] ?? '');
-    return this.deliveryForPaymentParty(`${role}:${partyId}`);
-  }
-
-  async viewPaymentBillPdf(payment: FinanceRecord): Promise<void> {
-    const role = this.paymentPartyRole(payment);
-    const partyId = String(payment['partyId'] ?? payment['buyingPartyId'] ?? payment['sellingPartyId'] ?? '');
-    await this.viewPartyBillPdf(`${role}:${partyId}`);
-  }
-
-  async viewPartyBillPdf(partyIdKey: string): Promise<void> {
-    const delivery = this.deliveryForPaymentParty(partyIdKey);
-    if (!delivery) {
-      this.toast.error('No vendor delivery recorded for this party yet.');
+  async viewDeliveryBillPdf(delivery: TripRecord, destination: TripRecord): Promise<void> {
+    const vdId = this.id(delivery);
+    if (!vdId) return;
+    if (!this.hasActualDeliveryRates(destination)) {
+      this.toast.error('Fill up the rates to fetch PDF.');
       return;
     }
-    const vdId = this.id(delivery);
     this.activeInvoiceVendorDeliveryId = vdId;
-    this.activeInvoiceDestination = this.destinations.find((d) => this.id(d) === String(delivery['vendorDestinationId'] ?? '')) ?? null;
+    this.activeInvoiceDestination = destination;
     await this.generateOrRegenerateInvoice(vdId);
   }
 
@@ -1591,6 +1587,13 @@ export class TripDeliveriesComponent implements OnInit {
       const saved = await this.tripApi.generateDeliveryInvoice(this.id(this.trip), vendorDeliveryId);
       const rest = this.tripInvoices.filter((inv) => String(inv.vendorDeliveryId) !== vendorDeliveryId);
       this.tripInvoices = [...rest, saved];
+      if (saved.invoiceNumber && saved.invoiceNumber !== 'NA') {
+        this.deliveries = this.deliveries.map((d) =>
+          this.id(d) === vendorDeliveryId && !String(d['billNumber'] ?? '').trim()
+            ? { ...d, billNumber: saved.invoiceNumber }
+            : d
+        );
+      }
       await this.openInvoicePdf(saved);
     } catch (e: unknown) {
       const httpErr = e as { error?: { message?: string; detail?: string }; message?: string };

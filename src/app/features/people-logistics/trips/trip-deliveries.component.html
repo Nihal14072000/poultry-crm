@@ -104,7 +104,7 @@
       @else {
         <div class="table-wrap">
           <table>
-            <thead><tr><th aria-label="Expand or collapse row"></th><th>Vendor Destination</th><th>Proposed Order</th><th>Actual Order</th><th>BALANCE</th><th>STATUS</th><th>ACTION</th></tr></thead>
+            <thead><tr><th aria-label="Expand or collapse row"></th><th>Vendor Destination</th><th>Proposed Order</th><th>Actual Order</th><th>BALANCE</th><th>STATUS</th>@if (canViewActualSales && deliveryInvoiceEnabled) { <th>BILL</th> }<th>ACTION</th></tr></thead>
             <tbody>
               @for (destination of billNumberSortedDestinations; track id(destination)) {
                 <tr class="destination-summary-row" [attr.tabindex]="canExpandDestinationDetails ? 0 : null" [attr.aria-expanded]="canExpandDestinationDetails ? isDestinationExpanded(id(destination)) : null" [attr.aria-label]="canExpandDestinationDetails ? (isDestinationExpanded(id(destination)) ? 'Collapse' : 'Expand') + ' details for ' + destination['vendorName'] : null" (click)="toggleDestinationDetails(id(destination))" (keydown.enter)="toggleDestinationDetails(id(destination))" (keydown.space)="canExpandDestinationDetails && $event.preventDefault(); toggleDestinationDetails(id(destination))">
@@ -114,6 +114,15 @@
                   <td>{{ destinationDeliveredQty(id(destination)) }} Qty@if (canViewActualSales) {  / {{ deliveryRevenue(id(destination)) | currency:'INR':'symbol':'1.0-2' }} }@if (firstBillNumber(destination)) { <small class="destination-bill-number">Bill #{{ firstBillNumber(destination) }}</small> }</td>
                   <td>{{ remaining(destination) }}</td>
                   <td><span class="status status-pill" [ngClass]="destinationStatus(destination) | statusPill">{{ destinationStatus(destination) }}</span></td>
+                  @if (canViewActualSales && deliveryInvoiceEnabled) {
+                    <td (click)="$event.stopPropagation()">
+                      @if (entries(id(destination))[0]; as delivery) {
+                        @if (hasActualDeliveryRates(destination)) {
+                          <button class="link-button bill-no-link" type="button" (click)="viewDeliveryBillPdf(delivery, destination)" [disabled]="saving || generatingInvoiceForId === id(delivery)">{{ generatingInvoiceForId === id(delivery) ? 'Loading…' : 'View PDF' }}</button>
+                        } @else { <span>—</span> }
+                      } @else { <span>—</span> }
+                    </td>
+                  }
                   <td (click)="$event.stopPropagation()">
                     @if (canEnterDelivery && !entries(id(destination)).length) { <button class="link-button" type="button" (click)="open(destination)">{{ activeOrderId === id(destination) && !editingDeliveryId ? 'Cancel' : 'Enter delivery' }}</button> }
                     @for (delivery of entries(id(destination)); track id(delivery)) {
@@ -126,7 +135,7 @@
                 </tr>
                 @if (isDestinationExpanded(id(destination))) {
                   <tr class="destination-details-row">
-                    <td colspan="7">
+                    <td [attr.colspan]="canViewActualSales && deliveryInvoiceEnabled ? 8 : 7">
                       @if (activeOrderId === id(destination)) {
                         <div class="inline-entry"><ng-container [ngTemplateOutlet]="deliveryEditor"></ng-container></div>
                       } @else if (canExpandDestinationDetails) {
@@ -172,11 +181,11 @@
                   <th scope="row">@if (auth.currentUser?.role === 'Organization Admin') { Avg Rate: {{ averageBroilerSellRate() | currency:'INR':'symbol':'1.2-2' }}/kg }</th>
                   <td><strong>Actual delivery · {{ totalDelivered() }} Qty / {{ totalActualVendorDeliveryBroilerWeight() }} kg</strong></td>
                   <td>@if (canViewActualSales) { <strong>Total sales · {{ actualSalesTotal() | currency:'INR':'symbol':'1.2-2' }}</strong> }</td>
-                  <td colspan="2"></td>
+                  <td [attr.colspan]="canViewActualSales && deliveryInvoiceEnabled ? 3 : 2"></td>
                 </tr>
                 @if (expandedDestinationTotal && canExpandDestinationDetails) {
                   <tr class="destination-details-row">
-                    <td colspan="7">
+                    <td [attr.colspan]="canViewActualSales && deliveryInvoiceEnabled ? 8 : 7">
                       <div class="destination-expanded">
                         <div class="destination-expanded-heading">
                           <div><strong>Total actual delivery breakdown</strong><small>Combined quantities, delivered weight and sales across all vendor destinations.</small></div>
@@ -252,10 +261,10 @@
       }
       @if (tripPayments.length) {
         @if (groupedTripPaymentsEnabled) {
-          <div class="table-wrap"><table><thead><tr><th aria-label="Expand or collapse payment group"></th><th>PARTY</th><th>TOTAL AMOUNT</th><th>METHODS</th><th>TYPE</th>@if (canViewActualSales && deliveryInvoiceEnabled) { <th>BILL</th> }<th>ACTION</th></tr></thead><tbody>
+          <div class="table-wrap"><table><thead><tr><th aria-label="Expand or collapse payment group"></th><th>PARTY</th><th>TOTAL AMOUNT</th><th>METHODS</th><th>TYPE</th><th>ACTION</th></tr></thead><tbody>
             @for (group of groupedTripPayments; track group.key) {
               @if (inlineAddGroupKey === group.key) {
-                <tr class="destination-details-row payment-edit-row"><td [attr.colspan]="canViewActualSales && deliveryInvoiceEnabled ? 7 : 6">
+                <tr class="destination-details-row payment-edit-row"><td colspan="6">
                   <div class="inline-entry">
                     <div class="form-grid delivery-entry-grid">
                       <label>Type<select name="inlinePaymentType" [(ngModel)]="paymentType" (ngModelChange)="changePaymentType()" [disabled]="saving"><option value="BUYER_RECEIPT">Payment received</option><option value="SELLER_PAYOUT">Supplier payment made</option></select></label>
@@ -278,13 +287,6 @@
                   <td><strong>{{ group.totalAmount | currency:'INR':'symbol':'1.2-2' }}</strong></td>
                   <td>{{ group.methodSummary }}</td>
                   <td>{{ group.paymentType === 'BUYER_RECEIPT' ? 'Payment received' : 'Supplier payment made' }}</td>
-                  @if (canViewActualSales && deliveryInvoiceEnabled) {
-                    <td (click)="$event.stopPropagation()">
-                      @if (deliveryForPaymentParty(group.partyIdKey); as deliv) {
-                        <button class="link-button bill-no-link" type="button" (click)="viewPartyBillPdf(group.partyIdKey)" [disabled]="saving || generatingInvoiceForId === id(deliv)">{{ generatingInvoiceForId === id(deliv) ? 'Loading…' : 'View PDF' }}</button>
-                      } @else { <span>—</span> }
-                    </td>
-                  }
                   <td (click)="$event.stopPropagation()">
                     <button class="link-button" type="button" title="Add payment for this party" aria-label="Add payment for this party" (click)="addMorePaymentForGroup(group)" [disabled]="saving">+</button>
                   </td>
@@ -292,7 +294,7 @@
               }
               @if (isPaymentGroupExpanded(group.key)) {
                 <tr class="destination-details-row">
-                  <td [attr.colspan]="canViewActualSales && deliveryInvoiceEnabled ? 7 : 6">
+                  <td colspan="6">
                     <div class="destination-expanded">
                       <table class="no-sticky-columns">
                         <thead><tr><th>DATE</th><th>METHOD</th><th>AMOUNT</th><th>REFERENCE</th><th>STATUS</th><th>ACTION</th></tr></thead>
@@ -339,11 +341,11 @@
             }
           </tbody></table></div>
         } @else {
-        <div class="table-wrap"><table><thead><tr><th>PARTY</th><th>AMOUNT</th><th>METHOD</th><th>TYPE</th><th>DATE</th><th>REFERENCE</th><th>STATUS</th>@if (canViewActualSales && deliveryInvoiceEnabled) { <th>BILL</th> }<th>ACTION</th></tr></thead><tbody>
+        <div class="table-wrap"><table><thead><tr><th>PARTY</th><th>AMOUNT</th><th>METHOD</th><th>TYPE</th><th>DATE</th><th>REFERENCE</th><th>STATUS</th><th>ACTION</th></tr></thead><tbody>
           @for (payment of tripPayments; track $index) {
-            <tr><td>{{ paymentPartyName(payment) }}</td><td>{{ number(payment['amount']) | currency:'INR':'symbol':'1.2-2' }}</td><td>{{ payment['paymentMethod'] }}</td><td>{{ payment['paymentType'] === 'BUYER_RECEIPT' ? 'Payment received' : 'Supplier payment made' }}</td><td>{{ payment['paymentDate'] }}</td><td>{{ payment['reference'] || payment['externalReference'] || '—' }}</td><td>{{ payment['isDeleted'] === true ? 'Deleted' : payment['status'] }}</td>@if (canViewActualSales && deliveryInvoiceEnabled) { <td>@if (deliveryForPayment(payment); as deliv) { <button class="link-button bill-no-link" type="button" (click)="viewPaymentBillPdf(payment)" [disabled]="saving || generatingInvoiceForId === id(deliv)">{{ generatingInvoiceForId === id(deliv) ? 'Loading…' : 'View PDF' }}</button> } @else { <span>—</span> }</td> }<td>@if (payment['isDeleted'] !== true) { <button class="link-button icon-action" type="button" aria-label="Edit payment" title="Edit payment" (click)="editPayment(payment)"><img src="assets/icons/actions/edit.svg" width="16" height="16" alt="" aria-hidden="true"></button><button class="link-button delete-action" type="button" aria-label="Delete payment" title="Delete payment" (click)="deletePayment(payment)" [disabled]="saving"><img src="assets/icons/actions/delete.svg" width="16" height="16" alt="" aria-hidden="true"></button> } @else { <span>—</span> }</td></tr>
+            <tr><td>{{ paymentPartyName(payment) }}</td><td>{{ number(payment['amount']) | currency:'INR':'symbol':'1.2-2' }}</td><td>{{ payment['paymentMethod'] }}</td><td>{{ payment['paymentType'] === 'BUYER_RECEIPT' ? 'Payment received' : 'Supplier payment made' }}</td><td>{{ payment['paymentDate'] }}</td><td>{{ payment['reference'] || payment['externalReference'] || '—' }}</td><td>{{ payment['isDeleted'] === true ? 'Deleted' : payment['status'] }}</td><td>@if (payment['isDeleted'] !== true) { <button class="link-button icon-action" type="button" aria-label="Edit payment" title="Edit payment" (click)="editPayment(payment)"><img src="assets/icons/actions/edit.svg" width="16" height="16" alt="" aria-hidden="true"></button><button class="link-button delete-action" type="button" aria-label="Delete payment" title="Delete payment" (click)="deletePayment(payment)" [disabled]="saving"><img src="assets/icons/actions/delete.svg" width="16" height="16" alt="" aria-hidden="true"></button> } @else { <span>—</span> }</td></tr>
             @if (editingPaymentId === paymentId(payment)) {
-              <tr class="destination-details-row payment-edit-row"><td [attr.colspan]="canViewActualSales && deliveryInvoiceEnabled ? 9 : 8">
+              <tr class="destination-details-row payment-edit-row"><td colspan="8">
                 <div class="inline-entry">
                   <div class="form-grid delivery-entry-grid">
                     <label>Type<select name="paymentType" [(ngModel)]="paymentType" (ngModelChange)="changePaymentType()" [disabled]="saving"><option value="BUYER_RECEIPT">Payment received</option><option value="SELLER_PAYOUT">Supplier payment made</option></select></label>

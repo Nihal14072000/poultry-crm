@@ -12,6 +12,8 @@ import { TripApiService } from '../../../common/services/trip-api.service';
 export interface RouteRecord {
   id: number;
   name: string;
+  billPrefix?: string | null;
+  billSequence?: number | null;
   isActive?: boolean;
   isDeleted?: boolean;
   createDate?: string;
@@ -37,6 +39,8 @@ export class RoutesComponent implements OnInit {
 
   editingId: number | null = null;
   name = '';
+  billPrefix = '';
+  billSequence: number | null = 0;
   isActive = true;
 
   constructor(
@@ -68,7 +72,11 @@ export class RoutesComponent implements OnInit {
       if (item.isDeleted === true) return false;
       const activeLabel = item.isActive === false ? 'Inactive' : 'Active';
       if (this.statusFilter && activeLabel !== this.statusFilter) return false;
-      if (q && !String(item.name ?? '').toLowerCase().includes(q)) return false;
+      if (q) {
+        const nameMatch = String(item.name ?? '').toLowerCase().includes(q);
+        const prefixMatch = String(item.billPrefix ?? '').toLowerCase().includes(q);
+        if (!nameMatch && !prefixMatch) return false;
+      }
       return true;
     });
   }
@@ -95,6 +103,8 @@ export class RoutesComponent implements OnInit {
     if (!this.canUpdate) return;
     this.editingId = item.id;
     this.name = String(item.name ?? '');
+    this.billPrefix = String(item.billPrefix ?? '');
+    this.billSequence = item.billSequence ?? 0;
     this.isActive = item.isActive !== false;
     this.error = '';
   }
@@ -102,6 +112,8 @@ export class RoutesComponent implements OnInit {
   cancelEdit(): void {
     this.editingId = null;
     this.name = '';
+    this.billPrefix = '';
+    this.billSequence = 0;
     this.isActive = true;
     this.error = '';
   }
@@ -113,12 +125,26 @@ export class RoutesComponent implements OnInit {
       this.error = 'Route name is required.';
       return;
     }
+    const normalizedPrefix = this.billPrefix.trim().toUpperCase();
+    if (normalizedPrefix.length > 20) {
+      this.error = 'Bill prefix must be at most 20 characters.';
+      return;
+    }
+    const seqNum = this.billSequence === null || this.billSequence === undefined
+      ? 0
+      : Math.trunc(Number(this.billSequence));
+    if (!Number.isFinite(seqNum) || seqNum < 0) {
+      this.error = 'Last sequence must be 0 or greater.';
+      return;
+    }
     this.saving = true;
     this.error = '';
     try {
       const payload = {
         ...(this.editingId !== null ? { id: this.editingId } : {}),
         name: trimmed,
+        billPrefix: normalizedPrefix || null,
+        billSequence: seqNum,
         isActive: this.isActive,
         isDeleted: false
       };

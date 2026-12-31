@@ -3,7 +3,7 @@ import { PermissionAction } from '../models/auth.model';
 export const screenResources = [
   'dashboard', 'farms', 'sheds', 'batches', 'daily-operations', 'broiler', 'layer', 'breeder', 'hatchery',
   'feed-health', 'feed', 'health', 'medication', 'products', 'warehouses', 'inventory', 'transfers',
-  'stock-ledger', 'suppliers', 'vendor-destinations', 'order-types', 'routes', 'procurement', 'customers', 'quotations', 'orders', 'sales', 'dispatch',
+  'stock-ledger', 'suppliers', 'vendor-destinations', 'order-types', 'routes', 'rate-updation', 'procurement', 'customers', 'quotations', 'orders', 'sales', 'dispatch',
   'leads', 'opportunities', 'follow-ups', 'complaints', 'employees', 'fleet', 'vehicles', 'vehicle-assignments', 'trips', 'finance', 'receivables',
   'payables', 'payments', 'expenses', 'profitability', 'reports', 'analytics', 'notifications',
   'organization', 'users-roles', 'documents', 'audit', 'administration' , 'deliveries', 'tenants', 'layer-erp'
@@ -23,7 +23,7 @@ export const enabledFeatures = [
 ] as const;
 
 const allScreens: readonly ScreenResource[] = enabledFeatures;
-const organizationAdminScreens: readonly ScreenResource[] = [...allScreens, 'suppliers', 'vendor-destinations', 'order-types', 'routes', 'users-roles'];
+const organizationAdminScreens: readonly ScreenResource[] = [...allScreens, 'suppliers', 'vendor-destinations', 'order-types', 'routes', 'rate-updation', 'users-roles'];
 const organizationAdminActions: ActionGrants = {
   create: organizationAdminScreens,
   update: organizationAdminScreens,
@@ -255,6 +255,7 @@ export const navigationScreenResources: Record<string, ScreenResource> = {
   '/people-logistics/vehicle-assignments': 'vehicle-assignments',
   '/people-logistics/trips': 'trips',
   '/people-logistics/deliveries': 'deliveries',
+  '/people-logistics/rate-updation': 'rate-updation',
   '/finance/overview': 'finance',
   '/finance/receivables': 'receivables',
   '/finance/payables': 'payables',

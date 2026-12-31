@@ -12,6 +12,9 @@
 .toolbar input, .toolbar select { background: #fff; border: 1px solid #dfe5dd; border-radius: 5px; color: #34443a; font: inherit; font-size: 11px; min-height: 34px; padding: 6px 10px; }
 .route-form { align-items: end; display: flex; flex-wrap: wrap; gap: 14px; }
 .field { color: #536157; display: flex; flex-direction: column; flex: 1 1 240px; font-size: 11px; font-weight: 600; gap: 6px; max-width: 360px; }
+.prefix-field { flex: 0 0 130px; max-width: 130px; }
+.prefix-field input { text-transform: uppercase; }
+.sequence-field { flex: 0 0 120px; max-width: 120px; }
 .status-field { flex: 0 0 140px; max-width: 140px; }
 .required { color: #b65f50; }
 .field input, .field select { background: #fff; border: 1px solid #dfe5dd; border-radius: 5px; color: #34443a; font: inherit; min-height: 37px; padding: 8px 10px; width: 100%; }
