@@ -1,0 +1,96 @@
+<main class="rate-updation-page">
+  <header class="page-heading">
+    <div>
+      <div class="eyebrow">LOGISTICS <span>/</span> RATE UPDATION</div>
+      <h1>Rate updation</h1>
+      <p>Select a trip to view or update actual and proposed party rates.</p>
+    </div>
+  </header>
+
+  @if (errorMessage) {
+    <p class="feedback error" role="alert">{{ errorMessage }}</p>
+  }
+
+  <section class="panel">
+    <div class="panel-heading">
+      <div>
+        <span class="step">TRIP LIST</span>
+        <h2>All trips</h2>
+        <p>Click any trip row to edit party rates for its orders.</p>
+      </div>
+    </div>
+
+    @if (loading) {
+      <app-loading-skeleton variant="table" />
+    } @else if (errorMessage) {
+      <p class="empty">Trip records could not be displayed.</p>
+    } @else if (!trips.length) {
+      <p class="empty">No trips found.</p>
+    } @else {
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>TRIP</th>
+              <th>DATE</th>
+              <th>VEHICLE</th>
+              <th>SUPERVISOR</th>
+              <th>ROUTE</th>
+              <th>STATUS</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (trip of trips; track trip['_demoId']) {
+              <tr
+                class="trip-row"
+                [class.deleted-trip]="isDeleted(trip)"
+                (click)="openTrip(trip)">
+                <td>
+                  @if (isDeleted(trip)) {
+                    <span>{{ trip['tripNumber'] || 'Trip details' }}</span>
+                  } @else {
+                    <a
+                      class="trip-link"
+                      [routerLink]="['/people-logistics/rate-updation', trip['_demoId']]"
+                      (click)="$event.stopPropagation()">
+                      {{ trip['tripNumber'] || 'Trip details' }}
+                    </a>
+                  }
+                  @if (trip['tripType'] === 'OPEN') {
+                    <span class="open-trip-tag">Open</span>
+                  }
+                </td>
+                <td>{{ trip['tripDate'] || '—' }}</td>
+                <td>{{ trip['vehicleName'] || '—' }}</td>
+                <td>{{ trip['supervisorName'] || '—' }}</td>
+                <td>{{ trip['route'] || '—' }}</td>
+                <td>
+                  <span class="status status-pill" [ngClass]="trip['status'] | statusPill">
+                    {{ trip['status'] || '—' }}
+                  </span>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+
+      <div class="pagination-bar" aria-label="Rate updation trips pagination">
+        <span class="pagination-summary">Showing {{ rangeStart }}–{{ rangeEnd }} of {{ totalElements }} trips</span>
+        <div class="pagination-controls">
+          <label class="page-size-label">
+            Rows
+            <select [value]="pageSize" (change)="changePageSize($any($event.target).value)">
+              <option value="10">10</option>
+              <option value="25">25</option>
+              <option value="50">50</option>
+            </select>
+          </label>
+          <button class="page-btn" type="button" (click)="loadPage(page - 1)" [disabled]="loading || page <= 0">Previous</button>
+          <span class="page-indicator">Page {{ totalPages ? page + 1 : 0 }} of {{ totalPages }}</span>
+          <button class="page-btn" type="button" (click)="loadPage(page + 1)" [disabled]="loading || page + 1 >= totalPages">Next</button>
+        </div>
+      </div>
+    }
+  </section>
+</main>

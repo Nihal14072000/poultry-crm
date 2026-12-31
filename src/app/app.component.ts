@@ -106,7 +106,8 @@ export class AppComponent implements OnInit {
       links: [
         { label: 'Overview', path: '/people-logistics/overview', icon: 'dispatch' },
         { label: 'Trips', path: '/people-logistics/trips', icon: 'dispatch' },
-        { label: 'Deliveries', path: '/people-logistics/deliveries', icon: 'dispatch' }
+        { label: 'Deliveries', path: '/people-logistics/deliveries', icon: 'dispatch' },
+        { label: 'Rate updation', path: '/people-logistics/rate-updation', icon: 'orders' }
       ]
     },
     {
@@ -159,6 +160,7 @@ export class AppComponent implements OnInit {
       '/people-logistics/overview',
       '/people-logistics/trips',
       '/people-logistics/deliveries',
+      '/people-logistics/rate-updation',
       '/people-logistics/vehicles',
       '/finance/sales-register',
       '/finance/purchase-register'

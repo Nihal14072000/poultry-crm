@@ -1,0 +1,91 @@
+<main class="rate-form-page">
+  <a class="back-link" routerLink="/people-logistics/rate-updation">← Back to rate updation</a>
+
+  <header class="page-heading">
+    <div>
+      <div class="eyebrow">LOGISTICS <span>/</span> RATE UPDATION</div>
+      <h1>{{ tripMeta?.tripNumber ? ('Rate updation · ' + tripMeta?.tripNumber) : 'Trip rate updation' }}</h1>
+      @if (tripMeta) {
+        <p class="meta-line">
+          <span>Date: <strong>{{ tripMeta.date || '—' }}</strong></span>
+          <span>Route: <strong>{{ tripMeta.route || '—' }}</strong></span>
+          @if (tripMeta.status) {
+            <span class="status status-pill" [ngClass]="tripMeta.status | statusPill">{{ tripMeta.status }}</span>
+          }
+        </p>
+      }
+    </div>
+  </header>
+
+  @if (errorMessage) {
+    <p class="feedback error" role="alert">{{ errorMessage }}</p>
+  }
+
+  @if (loading) {
+    <section class="panel">
+      <app-loading-skeleton variant="table" />
+    </section>
+  } @else if (!rows.length) {
+    <section class="panel">
+      <p class="empty">No party orders found for this trip.</p>
+    </section>
+  } @else {
+    <form (ngSubmit)="updateRates()">
+      <div class="cards-grid">
+        @for (card of partyCards; track card.key) {
+          <section class="panel rate-card">
+            <div class="panel-heading">
+              <div>
+                <span class="step">{{ card.step }}</span>
+                <h2>{{ card.title }}</h2>
+              </div>
+            </div>
+
+            @if (!card.rows.length) {
+              <p class="empty">{{ card.emptyLabel }}</p>
+            } @else {
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>PARTY NAME</th>
+                      <th>RATE</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    @for (row of card.rows; track row.rowKey) {
+                      <tr>
+                        <td>
+                          <div class="party-cell">
+                            <strong>{{ row.partyName }}</strong>
+                            <span class="tag item-tag">{{ row.orderTypeName }}</span>
+                          </div>
+                        </td>
+                        <td class="rate-cell">
+                          <input
+                            type="number"
+                            step="0.01"
+                            [name]="'rate_' + row.rowKey"
+                            [(ngModel)]="row.rateInput"
+                            [disabled]="saving"
+                            [attr.aria-label]="'Rate for ' + row.partyName + ' ' + row.orderTypeName">
+                        </td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+            }
+          </section>
+        }
+      </div>
+
+      <div class="form-actions panel">
+        <button class="button button-primary" type="submit" [disabled]="saving">
+          {{ saving ? 'Updating…' : 'Update rate' }}
+        </button>
+        <a class="button button-secondary" routerLink="/people-logistics/rate-updation">Cancel</a>
+      </div>
+    </form>
+  }
+</main>
