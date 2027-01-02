@@ -1,0 +1,136 @@
+<section class="workspace-page">
+  <div class="page-heading">
+    <div>
+      <div class="eyebrow">FINANCE <span>/</span> GROUP SUMMARY</div>
+      <h1>Group summary · {{ groupTitle }}</h1>
+      <p>Opening balance, period debit/credit transactions, and closing balance per party.</p>
+    </div>
+    <div class="heading-actions">
+      <button class="button button-primary" type="button" (click)="downloadExcel()" [disabled]="exportLoading || !hasValidDateRange">
+        {{ exportLoading ? 'Exporting…' : 'Export Excel' }}
+      </button>
+      <button class="button button-secondary" type="button" (click)="loadRows()" [disabled]="loading">↻ Refresh</button>
+    </div>
+  </div>
+
+  <div class="directory-card">
+    <div class="directory-toolbar">
+      <div class="filters-row">
+        <div class="group-tabs" role="tablist" aria-label="Party group">
+          <button
+            type="button"
+            class="group-tab"
+            [class.active]="group === 'DEBTORS'"
+            (click)="selectGroup('DEBTORS')">
+            Sundry Debtors
+          </button>
+          <button
+            type="button"
+            class="group-tab"
+            [class.active]="group === 'CREDITORS'"
+            (click)="selectGroup('CREDITORS')">
+            Sundry Creditors
+          </button>
+        </div>
+
+        <div class="date-filter-group">
+          <label class="date-field">
+            <span>From</span>
+            <input type="date" [(ngModel)]="fromDate" required [max]="toDate || null" (change)="applyFilters()" />
+          </label>
+          <label class="date-field">
+            <span>To</span>
+            <input type="date" [(ngModel)]="toDate" required [min]="fromDate || null" (change)="applyFilters()" />
+          </label>
+          <input
+            type="search"
+            class="search-input"
+            [(ngModel)]="search"
+            (keyup.enter)="applyFilters()"
+            (ngModelChange)="!$event && applyFilters()"
+            placeholder="Search party..." />
+          <button class="button button-secondary compact-btn" type="button" (click)="applyFilters()" [disabled]="loading">Apply</button>
+        </div>
+      </div>
+
+      <div class="toolbar-summary">
+        <span class="record-count"><strong>{{ totalElements }}</strong> {{ totalElements === 1 ? 'party' : 'parties' }}</span>
+      </div>
+    </div>
+
+    @if (exportError) {
+      <div class="inline-alert" role="alert">{{ exportError }}</div>
+    }
+
+    @if (loading && !rows.length) {
+      <app-party-loading-skeleton variant="directory" />
+    } @else if (errorMessage) {
+      <div class="state-panel error" role="alert"><strong>Unable to load group summary</strong>{{ errorMessage }}</div>
+    } @else if (!rows.length) {
+      <div class="state-panel empty">
+        <strong>No parties found</strong>
+        <span>No active {{ groupTitle.toLowerCase() }} matched the current filter.</span>
+      </div>
+    } @else {
+      <div class="table-scroll">
+        <table class="directory-table">
+          <thead>
+            <tr>
+              <th rowspan="2" class="particulars-col">PARTICULARS</th>
+              <th rowspan="2" class="num-col">OPENING BALANCE</th>
+              <th colspan="2" class="tx-group-col">TRANSACTIONS</th>
+              <th rowspan="2" class="num-col">CLOSING BALANCE</th>
+              <th rowspan="2" class="num-col">HIGH/LOW BALANCE</th>
+            </tr>
+            <tr>
+              <th class="num-col sub-col">DEBIT</th>
+              <th class="num-col sub-col">CREDIT</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (row of rows; track row.partyId) {
+              <tr>
+                <td class="primary-value">
+                  <a [routerLink]="partyLink(row)">{{ row.partyName || '—' }}</a>
+                </td>
+                <td class="num-col">{{ formatSignedBalance(row.openingBalance) }}</td>
+                <td class="num-col">{{ formatAmount(row.debit) }}</td>
+                <td class="num-col">{{ formatAmount(row.credit) }}</td>
+                <td class="num-col primary-value">{{ formatSignedBalance(row.closingBalance) }}</td>
+                <td class="num-col">{{ formatDifference(row.highLowBalance) }}</td>
+              </tr>
+            }
+          </tbody>
+          <tfoot>
+            <tr class="grand-total-row">
+              <td>Grand Total ({{ totalElements }} parties)</td>
+              <td class="num-col">{{ formatSignedBalance(grandTotal.openingBalance) }}</td>
+              <td class="num-col">{{ formatAmount(grandTotal.debit) }}</td>
+              <td class="num-col">{{ formatAmount(grandTotal.credit) }}</td>
+              <td class="num-col">{{ formatSignedBalance(grandTotal.closingBalance) }}</td>
+              <td class="num-col">{{ formatDifference(grandTotal.highLowBalance) }}</td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+
+      <div class="pagination-bar" aria-label="Group summary pagination">
+        <span class="pagination-summary">Showing {{ rangeStart }}–{{ rangeEnd }} of {{ totalElements }} parties</span>
+        <div class="pagination-controls">
+          <label class="page-size-label">
+            Rows
+            <select [value]="pageSize" (change)="changePageSize($any($event.target).value)">
+              <option value="10">10</option>
+              <option value="25">25</option>
+              <option value="50">50</option>
+              <option value="100">100</option>
+            </select>
+          </label>
+          <button class="page-btn" type="button" (click)="loadRows(page - 1)" [disabled]="loading || page <= 0">Previous</button>
+          <span class="page-indicator">Page {{ totalPages ? page + 1 : 0 }} of {{ totalPages }}</span>
+          <button class="page-btn" type="button" (click)="loadRows(page + 1)" [disabled]="loading || page + 1 >= totalPages">Next</button>
+        </div>
+      </div>
+    }
+  </div>
+</section>

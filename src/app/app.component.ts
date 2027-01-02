@@ -129,6 +129,7 @@ export class AppComponent implements OnInit {
         { label: 'Expenses', path: '/finance/expenses', icon: 'expenses' },
         { label: 'Sales register', path: '/finance/sales-register', icon: 'sales' },
         { label: 'Purchase register', path: '/finance/purchase-register', icon: 'orders' },
+        { label: 'Group summary', path: '/finance/group-summary', icon: 'finance' },
         { label: 'TallyPrime sync', path: '/finance/tally-sync', icon: 'finance' },
         { label: 'Profitability', path: '/finance/profitability', icon: 'profitability' }
       ]
@@ -163,7 +164,8 @@ export class AppComponent implements OnInit {
       '/people-logistics/rate-updation',
       '/people-logistics/vehicles',
       '/finance/sales-register',
-      '/finance/purchase-register'
+      '/finance/purchase-register',
+      '/finance/group-summary'
     ]);
     return this.navigation
       .filter((group) => (logisticsEnabled || group.label !== 'Logistics') && (layerErpEnabled || group.label !== 'Layer Farm'))
