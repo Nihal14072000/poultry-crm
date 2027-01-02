@@ -28,6 +28,39 @@ export interface TradeRegisterPage {
   totalAmount: number;
 }
 
+export type PartyGroupType = 'DEBTORS' | 'CREDITORS';
+
+export interface GroupSummaryRow {
+  partyId: number;
+  partyName: string;
+  openingBalance: number;
+  debit: number;
+  credit: number;
+  closingBalance: number;
+  highLowBalance: number;
+}
+
+export interface GroupSummaryTotals {
+  openingBalance: number;
+  debit: number;
+  credit: number;
+  closingBalance: number;
+  highLowBalance: number;
+}
+
+export interface GroupSummaryPage {
+  group: PartyGroupType;
+  groupLabel: string;
+  fromDate: string;
+  toDate: string;
+  items: GroupSummaryRow[];
+  page: number;
+  size: number;
+  totalElements: number;
+  totalPages: number;
+  grandTotal: GroupSummaryTotals;
+}
+
 export interface PaymentInput {
   paymentType: PaymentType;
   partyId: number;
@@ -264,6 +297,47 @@ export class FinanceApiService {
     return firstValueFrom(
       this.http.get(`${this.baseUrl}/finance/${segment}/multi-item-excel`, {
         params: this.params({ fromDate, toDate }),
+        responseType: 'blob'
+      })
+    );
+  }
+
+  groupSummaryPage(
+    group: PartyGroupType,
+    fromDate: string,
+    toDate: string,
+    search = '',
+    page = 0,
+    size = 25
+  ): Promise<GroupSummaryPage> {
+    return firstValueFrom(
+      this.http.get<GroupSummaryPage>(`${this.baseUrl}/finance/group-summary`, {
+        params: this.params({
+          group,
+          fromDate,
+          toDate,
+          search: search.trim() || undefined,
+          page: String(page),
+          size: String(size)
+        })
+      })
+    );
+  }
+
+  groupSummaryExcelBlob(
+    group: PartyGroupType,
+    fromDate: string,
+    toDate: string,
+    search = ''
+  ): Promise<Blob> {
+    return firstValueFrom(
+      this.http.get(`${this.baseUrl}/finance/group-summary/excel`, {
+        params: this.params({
+          group,
+          fromDate,
+          toDate,
+          search: search.trim() || undefined
+        }),
         responseType: 'blob'
       })
     );

@@ -26,7 +26,7 @@ export class RolePermissionService {
     if (['Booker', 'Supervisor', 'Labour'].includes(user.role)) {
       return canRoleAccess(user.role, resource, action);
     }
-    if (user.role === 'Organization Admin' && (resource === 'routes' || resource === 'rate-updation')) {
+    if (user.role === 'Organization Admin' && (resource === 'routes' || resource === 'rate-updation' || resource === 'group-summary')) {
       return canRoleAccess(user.role, resource, action);
     }
     if (Array.isArray(user.resources)) {
@@ -50,7 +50,8 @@ export class RolePermissionService {
       path.startsWith('/people-logistics/trips') ||
       path.startsWith('/people-logistics/deliveries') ||
       path.startsWith('/people-logistics/rate-updation') ||
-      path.startsWith('/people-logistics/vehicles');
+      path.startsWith('/people-logistics/vehicles') ||
+      path.startsWith('/finance/group-summary');
     const isAllowedByFlags = (path: string) =>
       (logisticsEnabled || !isLogisticsRoute(path)) &&
       (layerErpEnabled || !path.startsWith('/layer/'));

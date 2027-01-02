@@ -6,7 +6,7 @@ export const screenResources = [
   'stock-ledger', 'suppliers', 'vendor-destinations', 'order-types', 'routes', 'rate-updation', 'procurement', 'customers', 'quotations', 'orders', 'sales', 'dispatch',
   'leads', 'opportunities', 'follow-ups', 'complaints', 'employees', 'fleet', 'vehicles', 'vehicle-assignments', 'trips', 'finance', 'receivables',
   'payables', 'payments', 'expenses', 'profitability', 'reports', 'analytics', 'notifications',
-  'organization', 'users-roles', 'documents', 'audit', 'administration' , 'deliveries', 'tenants', 'layer-erp'
+  'organization', 'users-roles', 'documents', 'audit', 'administration' , 'deliveries', 'tenants', 'layer-erp', 'group-summary'
 ] as const;
 
 type ScreenResource = typeof screenResources[number];
@@ -23,7 +23,7 @@ export const enabledFeatures = [
 ] as const;
 
 const allScreens: readonly ScreenResource[] = enabledFeatures;
-const organizationAdminScreens: readonly ScreenResource[] = [...allScreens, 'suppliers', 'vendor-destinations', 'order-types', 'routes', 'rate-updation', 'users-roles'];
+const organizationAdminScreens: readonly ScreenResource[] = [...allScreens, 'suppliers', 'vendor-destinations', 'order-types', 'routes', 'rate-updation', 'group-summary', 'users-roles'];
 const organizationAdminActions: ActionGrants = {
   create: organizationAdminScreens,
   update: organizationAdminScreens,
@@ -262,6 +262,7 @@ export const navigationScreenResources: Record<string, ScreenResource> = {
   '/finance/payments': 'payments',
   '/finance/sales-register': 'finance',
   '/finance/purchase-register': 'finance',
+  '/finance/group-summary': 'group-summary',
   '/finance/tally-sync': 'finance',
   '/finance/expenses': 'expenses',
   '/finance/profitability': 'profitability',
